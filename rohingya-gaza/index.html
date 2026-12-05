@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rohingya vs Gaza coverage · Media Bias Monitor</title>
+<meta name="description" content="How ten English-language international news homepages covered the Rohingya crisis and Gaza, Aug–Nov 2026: prominence, timing and headline framing.">
+<meta property="og:title" content="Rohingya vs Gaza coverage">
+<meta property="og:description" content="Ten international news homepages: Gaza got 10–50× the prominence of the Rohingya.">
+<meta property="og:image" content="https://mediabiasmonitor.com/rohingya-gaza/charts/1_prominence.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/d3.v7.9.0.min.js"></script>
+<script src="../assets/dash.js"></script>
+<style>
+  .rgz { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-sans); color: var(--color-fg); }
+  .rgz h1 { font-family: var(--font-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .rgz h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .rgz p { margin: 0; max-width: 72ch; line-height: 1.5; }
+  .rgz-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .rgz-lede { font-size: var(--cds-font-size-body); }
+  .rgz-lede b { font-variant-numeric: tabular-nums; }
+  .rgz-sec { display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .rgz-row { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+  .rgz-key { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .rgz-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .rgz-sw.sq { border-radius: 2px; }
+  .rgz-chart { position: relative; width: 100%; min-width: 0; }
+  .rgz-chart svg { display: block; overflow: visible; }
+  .rgz-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-sans); }
+  .rgz-chart .lbl { fill: var(--color-fg); }
+  .rgz-chart .val { fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .rgz-chart .tick line { stroke: var(--cds-chart-grid); }
+  .rgz-chart .domain { stroke: var(--cds-chart-axis); }
+  .rgz-tall { min-height: 420px; }
+  .rgz-mid { min-height: 300px; }
+  .rgz-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); max-width: 280px; z-index: 5; display: flex; flex-direction: column; gap: 2px; }
+  .rgz-tip .t { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .rgz-tip .m { color: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+  .rgz-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-lg); }
+  .rgz-two > * { min-width: 0; }
+  .rgz-panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
+  .rgz-panel h3 { margin: 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .rgz-wrap { overflow-x: auto; }
+  .rgz table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .rgz th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: bottom; }
+  .rgz td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .rgz th:first-child, .rgz td:first-child, .rgz td.txt, .rgz th.txt { text-align: left; }
+  .rgz td.txt { max-width: 46ch; }
+  .rgz-ev { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-lg); font-size: var(--cds-font-size-caption); }
+  .rgz-ev li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+  .rgz-ev .n { width: 20px; height: 20px; border-radius: 50%; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; }
+  .rgz-ev .d { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .rgz-url a { display: inline-block; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--color-link, var(--color-fg)); }
+  .rgz-nowrap { white-space: nowrap; }
+  .rgz-btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 4px 10px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+  .rgz-btn:disabled { opacity: 0.45; cursor: default; }
+  .rgz-chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; white-space: nowrap; border: 1px solid var(--color-border-line); }
+  .rgz-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 90ch; line-height: 1.45; }
+  .rgz details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+  .rgz details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .rgz details ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 90ch; line-height: 1.45; font-size: var(--cds-font-size-caption); }
+  .rgz-byline { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg); }
+  .rgz-hollow { box-sizing: border-box; border: 2px solid var(--series-g); background: transparent; }
+  .rgz-ring { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1.6px solid var(--color-fg); box-sizing: border-box; }
+  .rgz-faint { opacity: 0.4; }
+  .rgz .rgz-h3 { margin: var(--cds-gap-sm) 0 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  #terms-chart { min-width: 680px; }
+</style>
+</head>
+<body>
+<nav class="site-nav"><a class="brand" href="/">Media Bias Monitor</a><a href="/">All studies</a></nav>
+<main class="site-main">
+<div class="rgz">
+  <header class="rgz-sec" id="top">
+    <h1>Rohingya vs Gaza Coverage</h1>
+    <p class="rgz-sub">Ten English-language international news homepages, scraped up to hourly · 1 Aug – 26 Nov 2026</p>
+    <p class="rgz-lede">Gaza and the wider Israeli–Palestinian conflict filled <b data-draw="t-gpct" data-source="totals" data-field="g_pct" data-row="0">—</b> of all top-section appearances (Top story + Top articles) across these outlets. The Rohingya crisis filled <b data-draw="t-rpct" data-source="totals" data-field="r_pct" data-row="0">—</b>, about <b data-draw="t-ratio" data-source="totals" data-field="ratio" data-row="0">—</b> times less. Gaza led at least one outlet's homepage on <b data-draw="t-gdays" data-source="days" data-field="gaza_days" data-row="0">—</b> of <b data-draw="t-days" data-source="days" data-field="days" data-row="0">—</b> days; the Rohingya on <b data-draw="t-rdays" data-source="days" data-field="roh_days" data-row="0">—</b>: the Guardian on 15 November, and five outlets on 19 November, the day the ICJ ruled that Myanmar committed genocide. It fell straight back: no outlet led with it from 22 to 26 November, even as Myanmar said it would not fully comply with the ruling.</p>
+  </header>
+
+  <section class="rgz-sec" id="prominence">
+    <h2>How prominently each outlet covered the two conflicts</h2>
+    <div class="rgz-row">
+      <select class="dash-select" id="prom-metric" aria-label="Coverage measure">
+        <option value="top">Share of top-section appearances</option>
+        <option value="ts">Share of Top-story slots</option>
+        <option value="art">Distinct articles on the front page</option>
+      </select>
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-g"></span>Gaza / Israeli–Palestinian</span>
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-r"></span>Rohingya</span>
+    </div>
+    <p class="rgz-sub">Log scale, so a gap of one gridline is a tenfold difference. The figure on the right is how many times more Gaza got than the Rohingya. A share is the topic's appearances divided by all of that outlet's appearances in the same slots, so hourly and 9-runs-a-day scrapers compare fairly.</p>
+    <div class="rgz-chart rgz-tall" id="prom-chart" data-draw="prom" data-source="outlets"></div>
+    <p class="rgz-note">Partial capture: the Guardian's Top story was recorded in only 255 of 945 runs and Reuters' top sections in 133 runs, so their Top-story shares rest on small bases. The Guardian's Rohingya figure there is 8 slots. The Washington Post scraper started on 27 Sep. The New York Times has no "Top articles" section in the data, so its top-section share is its Top story alone.</p>
+  </section>
+
+  <section class="rgz-sec" id="timeline">
+    <h2>When it happened: daily share of top-section appearances</h2>
+    <div class="rgz-row">
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-g"></span>Gaza / Israeli–Palestinian</span>
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-r"></span>Rohingya</span>
+    </div>
+    <p class="rgz-sub">Average across outlets of each outlet's daily share, so AP's hourly scrape doesn't outweigh the rest. Numbered markers are the key dates listed below.</p>
+    <div class="rgz-chart rgz-mid" id="timeline-chart" data-draw="timeline" data-source="pooled events"></div>
+    <ol class="rgz-ev" id="events" data-draw="events" data-source="events"></ol>
+  </section>
+
+  <section class="rgz-sec" id="heatmap">
+    <h2>Outlet by outlet, day by day</h2>
+    <p class="rgz-sub">Each cell is one outlet-day; darker means a larger share of that day's top-section appearances. Blank cells are days without a successful scrape. Point at a cell for the figures.</p>
+    <div class="rgz-chart rgz-tall" id="heatmap-chart" data-draw="heat" data-source="daily"></div>
+  </section>
+
+  <section class="rgz-sec" id="stance">
+    <h2>Which side the headlines' framing favoured</h2>
+    <div class="rgz-row">
+      <select class="dash-select" id="stance-weight" aria-label="Stance weighting">
+        <option value="heads">Share of distinct headlines</option>
+        <option value="top">Weighted by top-section appearances</option>
+      </select>
+      <span class="rgz-key"><span class="rgz-sw sq" data-draw="sw-grp"></span>Favours Palestinians / Rohingya</span>
+      <span class="rgz-key"><span class="rgz-sw sq" style="background: var(--cds-chart-muted)"></span>Neutral</span>
+      <span class="rgz-key"><span class="rgz-sw sq" data-draw="sw-st"></span>Favours Israel / Myanmar state</span>
+    </div>
+    <p class="rgz-sub">Each headline was coded −1 / 0 / +1 for framing: wording, whose suffering or claims are foregrounded, attribution and loaded terms. A plain, attributed event report counts as neutral. Bars are centred on the neutral share; the number on the right is the net lean (favouring the stateless side minus favouring the state, as a share of headlines). Headlines favouring the Palestinian side include ones critical of Israel; the coding doesn't separate "pro-Hamas" from "pro-Palestinian".</p>
+    <div class="rgz-two">
+      <div class="rgz-panel" id="stance-gaza">
+        <h3>Gaza / Israeli–Palestinian</h3>
+        <div class="rgz-chart rgz-mid" data-draw="stance-g" data-source="stance"></div>
+      </div>
+      <div class="rgz-panel" id="stance-roh">
+        <h3>Rohingya</h3>
+        <div class="rgz-chart rgz-mid" data-draw="stance-r" data-source="stance"></div>
+      </div>
+    </div>
+    <p class="rgz-note">No outlet ran a single headline coded as favouring the Myanmar state. Most Rohingya counts are small (CBS has one headline), so read those bars as indicative. Fox News is the only outlet whose Gaza headlines lean toward Israel.</p>
+  </section>
+
+  <section class="rgz-sec" id="naming">
+    <h2>How the headlines name the sides</h2>
+    <p>Counting articles about the Gaza Strip itself, Al Jazeera named Hamas in the headline of <b data-draw="nm-aj">—</b> and the Guardian in <b data-draw="nm-gu">—</b>, though both covered Gaza heavily. Fox News named it in <b data-draw="nm-fox">—</b>, and the BBC, the New York Times and Reuters in about one in six. The two outlets that name Hamas least also have the most Palestinian-leaning framing above.</p>
+    <div class="rgz-row">
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-g"></span>Outlet</span>
+      <span class="rgz-key"><span class="rgz-sw rgz-hollow"></span>Fewer than 15 articles, too few to compare</span>
+    </div>
+    <p class="rgz-sub">Each dot is an outlet: how many articles about the Gaza Strip it put on its homepage (across), and the share of them whose headline mentions Hamas (up). Articles about the West Bank or settlers are left out, since Hamas rarely features there. An article counts as naming Hamas if any version of its headline did. To get enough articles, this section counts every homepage section from each outlet's first scrape (January to April 2026) to 4 December, plus Reuters' RSS feed, a longer window than the rest of the page. Article counts also reflect how long and how often each outlet was scraped; the Washington Post scraper started on 27 September.</p>
+    <div class="rgz-chart rgz-mid" id="hamas-chart" data-draw="hamas" data-source="terms"></div>
+    <h3 class="rgz-h3">Every term, outlet by outlet</h3>
+    <p class="rgz-sub">Share of each outlet's Gaza / West Bank headlines that use the term; darker is more often. Point at a cell for the count.</p>
+    <div class="rgz-wrap"><div class="rgz-chart rgz-mid" id="terms-chart" data-draw="terms" data-source="terms"></div></div>
+    <p class="rgz-note">Counted on the headline alone. Several outlets store a summary with the headline; it was cut off at its separator, or matched against a shorter scraped version of the same article, and 12 texts that couldn't be split were left out. A mention counts whatever role Hamas plays in the headline. Al Jazeera's live-blog headlines bundle several stories. No outlet swapped in another name: "armed group", "resistance", "Palestinian group", "gunmen" and the like appear in under 3% of any outlet's headlines.</p>
+  </section>
+
+  <section class="rgz-sec" id="table">
+    <h2>All figures by outlet</h2>
+    <div class="rgz-wrap">
+      <table data-source="outlets" data-row-key="outlet">
+        <thead>
+          <tr>
+            <th data-field="outlet">Outlet</th>
+            <th data-field="ts_slots">Top-story slots</th>
+            <th data-field="g_top_pct">Gaza, % top sections</th>
+            <th data-field="r_top_pct">Rohingya, % top sections</th>
+            <th data-field="g_ts_pct">Gaza, % top story</th>
+            <th data-field="r_ts_pct">Rohingya, % top story</th>
+            <th data-field="g_articles">Gaza articles</th>
+            <th data-field="r_articles">Rohingya articles</th>
+            <th data-field="g_net">Gaza net lean</th>
+            <th data-field="r_net">Rohingya net lean</th>
+            <th data-field="first_day">Data from</th>
+          </tr>
+        </thead>
+        <tbody data-draw="otable"></tbody>
+      </table>
+    </div>
+    <p class="rgz-note">Net lean: Gaza is (pro-Israel − pro-Palestinian) / headlines, so negative leans Palestinian. Rohingya is (pro-Rohingya − pro-Myanmar) / headlines, so positive leans Rohingya.</p>
+  </section>
+
+  <section class="rgz-sec" id="headlines">
+    <h2>The articles behind the numbers</h2>
+    <p>Every Gaza and Rohingya headline the analysis counted, one row per distinct headline. Stance was coded per headline, so an article whose headline changed appears once per version. Only the first four words are shown; follow the link to read the article and check the stance code.</p>
+    <div class="rgz-row">
+      <select class="dash-select" id="h-topic" aria-label="Conflict">
+        <option value="Rohingya">Rohingya</option>
+        <option value="Gaza">Gaza / Israeli–Palestinian</option>
+      </select>
+      <select class="dash-select" id="h-outlet" aria-label="Outlet">
+        <option value="">All outlets</option>
+        <option>Al Jazeera</option><option>AP News</option><option>BBC</option><option>CBS News</option><option>Fox News</option>
+        <option>New York Times</option><option>Reuters</option><option>The Guardian</option><option>Washington Post</option><option>Wall Street Journal</option>
+      </select>
+      <select class="dash-select" id="h-stance" aria-label="Stance">
+        <option value="">Any stance</option>
+        <option value="grp">Favours Palestinians / Rohingya</option>
+        <option value="0">Neutral</option>
+        <option value="st">Favours Israel / Myanmar state</option>
+      </select>
+      <select class="dash-select" id="h-top" aria-label="Placement">
+        <option value="">All placements</option>
+        <option value="top">Reached Top story / Top articles</option>
+        <option value="none">Never in a top section</option>
+      </select>
+      <select class="dash-select" id="h-sort" aria-label="Sort">
+        <option value="hours">Longest in top sections</option>
+        <option value="new">Newest first</option>
+        <option value="old">Oldest first</option>
+      </select>
+    </div>
+    <p class="rgz-sub" id="h-count" data-draw="hcount">—</p>
+    <div class="rgz-wrap">
+      <table data-source="headlines" data-row-key="id">
+        <thead>
+          <tr>
+            <th data-field="outlet" class="txt">Outlet</th>
+            <th data-field="title_start" class="txt">Headline (first 4 words)</th>
+            <th data-field="stance" class="txt">Stance</th>
+            <th data-field="cue" class="txt">Coding cue</th>
+            <th data-field="top_from" class="txt">In top sections (Israel time)</th>
+            <th data-field="top_hours">Hours in top sections</th>
+            <th data-field="first_seen" class="txt">First seen</th>
+            <th data-field="url" class="txt">Link</th>
+          </tr>
+        </thead>
+        <tbody data-draw="htable"></tbody>
+      </table>
+    </div>
+    <div class="rgz-row">
+      <button type="button" class="rgz-btn" id="h-prev">‹ Previous</button>
+      <span class="rgz-sub" id="h-page" data-draw="hpage">—</span>
+      <button type="button" class="rgz-btn" id="h-next">Next ›</button>
+    </div>
+    <p class="rgz-note">"In top sections" runs from the first to the last scrape that found the headline under Top story or Top articles; the story may have dropped out in between. Hours counts the hourly runs in which it was there, so it depends on how often that outlet was scraped. Times are as recorded by the scraper, in Israel time. Headlines are truncated to respect the outlets' copyright.</p>
+  </section>
+
+  <section class="rgz-sec" id="capture">
+    <h2>What the system captured, and what it missed</h2>
+    <p>Every figure above rests on these scrapes. <b data-draw="gap-n" data-source="gaps" data-field="days" data-row="0">—</b> days have no data from any outlet (<span data-draw="gap-range">—</span>). The data runs to 26 November. The scraping machine was down on 20–21 November, and Reuters' homepage scraper recorded nothing from 17 to 24 November. The scrapers also ran on different schedules, and some recorded the Top story only part of the time.</p>
+    <div class="rgz-row">
+      <span class="rgz-key"><span class="rgz-sw sq" style="background: var(--color-ok)"></span>Top story recorded in every run</span>
+      <span class="rgz-key"><span class="rgz-sw sq" style="background: var(--color-warn)"></span>Top story in some runs</span>
+      <span class="rgz-key"><span class="rgz-sw sq" style="background: var(--color-bad)"></span>Scraped, but no Top story recorded</span>
+      <span class="rgz-key"><span class="rgz-sw sq" style="background: var(--cds-chart-grid)"></span>No data</span>
+    </div>
+    <div class="rgz-chart rgz-mid" id="capture-chart" data-draw="capture" data-source="capture capture_sum"></div>
+    <p class="rgz-note">A run is one hourly scrape of the homepage. Runs per day is the outlet's median on days it was scraped: AP ran hourly, the WSJ six times a day, and most others nine. Reuters' homepage scraper usually got through once a day or not at all; its hourly RSS feed carries no page placement and is left out. The Guardian's scraper recorded a Top story on few days, so its Top-story share is the weakest figure on the page. The Washington Post scraper started on 27 September.</p>
+  </section>
+
+  <details id="method">
+    <summary>Method and caveats</summary>
+    <ul>
+      <li>Source: every homepage row in my own scrapes of Al Jazeera, AP News, BBC, CBS News, Fox News, New York Times, Reuters, The Guardian, Washington Post and Wall Street Journal. Reuters' Google-RSS discovery rows are excluded because they carry no page placement. The analysis uses rows from 1 Aug 2026 up to 26 Nov 23:09. Nothing was recorded on 9–16 Oct or 20–21 Nov (the scraping machine was down).</li>
+      <li>A row is one appearance of a headline in one scrape. Top sections are "Top story" and "Top articles", matched case-insensitively because AP, CBS and the Guardian write top_story / top_articles.</li>
+      <li>Candidate headlines were found with a broad keyword net (Gaza, Hamas, Israel, West Bank, Rohingya, Rakhine, Myanmar, Bangladesh and others). An LLM (gpt-6-sol) then coded each distinct headline's topic: Gaza / Israeli–Palestinian, other Israel news such as Iran or Lebanon (excluded), Rohingya, other Myanmar news (excluded), or unrelated. It also coded the framing stance. The full prompt ships with each data file.</li>
+      <li>Gaza includes the West Bank, hostages, ceasefire and Board of Peace diplomacy, aid, recognition of Palestine and Gaza-related protests. It excludes Israel–Iran, Lebanon/Hezbollah and Israeli domestic politics not tied to the conflict.</li>
+      <li>Reliability: a second, independent coding pass with the same rules agreed on 86% of Gaza stance codes, and only one headline flipped between favouring Israel and favouring the Palestinians. Disagreements were nearly all between neutral and one side.</li>
+      <li>Stance measures framing, not story selection. Covering Palestinian casualties at all is a choice of agenda that a neutral-wording code won't capture; the coverage charts carry that part.</li>
+      <li>Al Jazeera's homepage carries a running live-blog headline that bundles several stories ("Iran …; Israel kills 6 in Gaza"). Those count as Gaza when Gaza is one of the items.</li>
+    </ul>
+  </details>
+  <p class="rgz-byline">Ariel Paz-Sawicki, independent researcher · <a href="https://x.com/ArielSawicki88" target="_blank" rel="noopener noreferrer">@ArielSawicki88</a></p>
+  <p class="rgz-note">Data files: <a href="data/capture.json">capture.json</a> · <a href="data/daily.json">daily.json</a> · <a href="data/events.json">events.json</a> · <a href="data/headlines.json">headlines.json</a> · <a href="data/outlets.json">outlets.json</a> · <a href="data/terms.json">terms.json</a>. Thread charts: <a href="charts/1_prominence.png">1_prominence.png</a> · <a href="charts/2_timeline.png">2_timeline.png</a> · <a href="charts/3_gaza_stance.png">3_gaza_stance.png</a> · <a href="charts/4_capture.png">4_capture.png</a> · <a href="charts/5_hamas.png">5_hamas.png</a>.</p>
+</div>
+
+<script>
+  window.RGZ = window.RGZ || {};
+  RGZ.parseDay = d3.utcParse('%Y-%m-%d');
+  RGZ.fmtDay = d3.utcFormat('%-d %b');
+  RGZ.fmtPct = (v) => (v == null ? 'n/a' : d3.format('.2~f')(v) + '%');
+  RGZ.G = () => dash.colors[0];
+  RGZ.R = () => dash.colors[1];
+  RGZ.GRP = () => dash.colors[2];
+  RGZ.ST = () => dash.colors[3];
+  RGZ.placeholder = (el, st, what) => {
+    el.replaceChildren();
+    el.textContent = st && st.status === 'error' ? 'Could not load ' + what + '.' : '—';
+  };
+  RGZ.tip = (box) => {
+    const t = document.createElement('div');
+    t.className = 'rgz-tip';
+    t.hidden = true;
+    box.appendChild(t);
+    return {
+      show(lines, x, y) {
+        t.replaceChildren(...lines.map((l, i) => { const d = document.createElement('div'); d.className = i === 0 ? 't' : 'm'; d.textContent = l; return d; }));
+        t.hidden = false;
+        const bw = box.clientWidth, tw = t.offsetWidth, th = t.offsetHeight;
+        let lx = x + 14; if (lx + tw > bw) lx = Math.max(0, x - tw - 14);
+        let ly = y - th - 10; if (ly < 0) ly = y + 14;
+        t.style.left = lx + 'px'; t.style.top = ly + 'px';
+      },
+      hide() { t.hidden = true; },
+    };
+  };
+  RGZ.where = (k, v) => k + '=' + String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
+
+  dash.calc('totals', {
+    inputs: ['outlets'],
+    title: 'Totals across the ten outlets',
+    description: 'Sums of top-section appearances on each topic over all outlets, as a share of all top-section appearances.',
+    fn: (outlets) => {
+      const sum = (k) => outlets.reduce((a, r) => a + (r[k] || 0), 0);
+      const top = sum('top_rows'), g = sum('g_top_rows'), r = sum('r_top_rows');
+      return [{ top_rows: top, g_top_rows: g, r_top_rows: r,
+        g_pct: Math.round(1000 * g / top) / 10, r_pct: Math.round(10000 * r / top) / 100, ratio: Math.round(g / r) }];
+    },
+  });
+  dash.calc('days', {
+    inputs: ['daily'],
+    title: 'Days a topic led an outlet',
+    description: 'Number of days on which at least one outlet had the topic in its Top story slot.',
+    fn: (daily) => {
+      const all = new Set(), g = new Set(), r = new Set();
+      for (const x of daily) { all.add(x.day); if (x.gaza_ts > 0) g.add(x.day); if (x.roh_ts > 0) r.add(x.day); }
+      return [{ days: all.size, gaza_days: g.size, roh_days: r.size }];
+    },
+  });
+  dash.calc('pooled', {
+    inputs: ['daily'],
+    title: 'Daily share, averaged over outlets',
+    description: "Per day, the mean over outlets of each outlet's share of top-section appearances on each topic.",
+    fn: (daily) => {
+      const by = new Map();
+      for (const x of daily) { if (!by.has(x.day)) by.set(x.day, []); by.get(x.day).push(x); }
+      return [...by.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([day, xs]) => ({
+        day, outlets: xs.length,
+        gaza_pct: Math.round(100 * xs.reduce((a, x) => a + x.gaza_pct, 0) / xs.length) / 100,
+        roh_pct: Math.round(100 * xs.reduce((a, x) => a + x.roh_pct, 0) / xs.length) / 100,
+      }));
+    },
+  });
+  dash.calc('stance', {
+    inputs: ['headlines'],
+    title: 'Stance by outlet',
+    description: 'Per outlet and conflict: shares of headlines favouring the stateless side (Palestinians / Rohingya), neutral, or the state (Israel / Myanmar), by distinct headline and weighted by top-section appearances.',
+    fn: (headlines) => {
+      const by = new Map();
+      for (const h of headlines) {
+        const k = h.outlet + '|' + h.topic;
+        if (!by.has(k)) by.set(k, { outlet: h.outlet, topic: h.topic, n: 0, grp: 0, neu: 0, st: 0, wn: 0, wgrp: 0, wneu: 0, wst: 0 });
+        const r = by.get(k);
+        const side = h.stance === 0 ? 'neu' : ((h.topic === 'Gaza') === (h.stance === -1) ? 'grp' : 'st');
+        r.n += 1; r[side] += 1; r.wn += h.top_appearances; r['w' + side] += h.top_appearances;
+      }
+      const pct = (a, b) => (b ? Math.round(100 * a / b) : 0);
+      return [...by.values()].map((r) => ({ ...r,
+        grp_pct: pct(r.grp, r.n), neu_pct: pct(r.neu, r.n), st_pct: pct(r.st, r.n),
+        wgrp_pct: pct(r.wgrp, r.wn), wneu_pct: pct(r.wneu, r.wn), wst_pct: pct(r.wst, r.wn),
+        net: r.n ? Math.round(100 * (r.grp - r.st) / r.n) / 100 : null,
+        wnet: r.wn ? Math.round(100 * (r.wgrp - r.wst) / r.wn) / 100 : null }));
+    },
+  });
+</script>
+
+<script>
+  const one = (id, f, fmt) => dash.draw(id, (el) => {
+    const s = dash.data(f[0]);
+    if (s.status !== 'ok' || !s.data.length) { el.textContent = '—'; return; }
+    el.textContent = fmt(s.data[0][f[1]]);
+  });
+  one('t-gpct', ['totals', 'g_pct'], (v) => v + '%');
+  one('t-rpct', ['totals', 'r_pct'], (v) => v + '%');
+  one('t-ratio', ['totals', 'ratio'], (v) => String(v));
+  one('t-gdays', ['days', 'gaza_days'], (v) => String(v));
+  one('t-days', ['days', 'days'], (v) => String(v));
+  one('t-rdays', ['days', 'roh_days'], (v) => String(v));
+  dash.draw('sw-g', (el) => { el.style.background = RGZ.G(); });
+  dash.draw('sw-r', (el) => { el.style.background = RGZ.R(); });
+  dash.draw('sw-grp', (el) => { el.style.background = RGZ.GRP(); });
+  dash.draw('sw-st', (el) => { el.style.background = RGZ.ST(); });
+</script>
+
+<script>
+  // ---------- capture timeline ----------
+  dash.calc('capture_sum', {
+    inputs: ['capture'],
+    title: 'Capture by outlet',
+    description: 'Per outlet: days with at least one scrape, median runs per scraped day, and the share of runs that recorded a Top story.',
+    fn: (capture) => {
+      const by = new Map();
+      for (const c of capture) { if (!by.has(c.outlet)) by.set(c.outlet, []); by.get(c.outlet).push(c); }
+      return [...by.entries()].map(([outlet, xs]) => {
+        const runs = xs.map((x) => x.runs).sort((a, b) => a - b);
+        const tot = runs.reduce((a, b) => a + b, 0), ts = xs.reduce((a, x) => a + x.ts_runs, 0);
+        const mid = Math.floor(runs.length / 2);
+        return { outlet, days: xs.length, runs: tot, ts_runs: ts,
+          median_runs: runs.length % 2 ? runs[mid] : (runs[mid - 1] + runs[mid]) / 2,
+          ts_pct: Math.round(100 * ts / tot) };
+      });
+    },
+  });
+  dash.calc('gaps', {
+    inputs: ['capture'],
+    title: 'Days with no data from any outlet',
+    description: 'Calendar days from 1 Aug to 26 Nov 2026 with no scrape recorded for any of the ten outlets.',
+    fn: (capture) => {
+      const have = new Set(capture.map((c) => c.day));
+      const missing = [];
+      for (let t = Date.UTC(2026, 7, 1); t <= Date.UTC(2026, 10, 24); t += 864e5) {
+        const d = new Date(t).toISOString().slice(0, 10);
+        if (!have.has(d)) missing.push(d);
+      }
+      return [{ days: missing.length, list: missing.join(' ') }];
+    },
+  });
+  dash.draw('gap-n', (el) => {
+    const s = dash.data('gaps');
+    el.textContent = s.status === 'ok' && s.data.length ? String(s.data[0].days) : '—';
+  });
+  dash.draw('gap-range', (el) => {
+    const s = dash.data('gaps');
+    if (s.status !== 'ok' || !s.data.length || !s.data[0].list) { el.textContent = s.status === 'ok' ? 'none' : '—'; return; }
+    const ds = s.data[0].list.split(' ').map(RGZ.parseDay), out = [];
+    let a = ds[0], b = ds[0];
+    for (let i = 1; i <= ds.length; i++) {
+      if (i < ds.length && ds[i] - b === 864e5) { b = ds[i]; continue; }
+      out.push(+a === +b ? RGZ.fmtDay(a) : RGZ.fmtDay(a) + '–' + RGZ.fmtDay(b));
+      if (i < ds.length) { a = ds[i]; b = ds[i]; }
+    }
+    el.textContent = out.join(', ');
+  });
+  dash.draw('capture', (el) => {
+    const s = dash.data('capture'), sm = dash.data('capture_sum');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the capture record'); return; }
+    el.replaceChildren();
+    const outlets = ['AP News', 'Al Jazeera', 'BBC', 'CBS News', 'Fox News', 'New York Times', 'Wall Street Journal', 'Washington Post', 'The Guardian', 'Reuters'];
+    const days = d3.utcDays(RGZ.parseDay('2026-08-01'), d3.utcDay.offset(RGZ.parseDay('2026-11-26'), 1));
+    const key = new Map(s.data.map((d) => [d.outlet + '|' + d.day, d]));
+    const sum = new Map(sm.status === 'ok' ? sm.data.map((r) => [r.outlet, r]) : []);
+    const W = el.clientWidth || 600, narrow = W < 560;
+    const labW = narrow ? 92 : 140, colW = narrow ? 0 : 66, cols = narrow ? 0 : 3, rightW = cols * colW, cellH = 18, top = 30;
+    const H = top + outlets.length * cellH + 28;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Daily scrape record per outlet, 1 August to 26 November 2026, showing days without data and days when the Top story was not recorded');
+    const x = d3.scaleUtc().domain([days[0], d3.utcDay.offset(days[days.length - 1], 1)]).range([labW, W - rightW - 8]);
+    const cw = x(days[1]) - x(days[0]);
+    const status = (d) => (d.ts_runs >= d.runs ? 'var(--color-ok)' : d.ts_runs > 0 ? 'var(--color-warn)' : 'var(--color-bad)');
+    const label = (d) => (d.ts_runs >= d.runs ? 'Top story in every run' : d.ts_runs > 0 ? 'Top story in some runs' : 'No Top story recorded');
+    if (!narrow) {
+      [['Days', 'days'], ['Runs/day', 'median_runs'], ['Top story', 'ts_pct']].forEach(([h], j) => {
+        svg.append('text').attr('x', W - rightW + (j + 1) * colW - 6).attr('y', top - 8).attr('text-anchor', 'end').text(h);
+      });
+    }
+    const tip = RGZ.tip(el);
+    outlets.forEach((o, i) => {
+      const y = top + i * cellH;
+      svg.append('text').attr('class', 'lbl').attr('x', labW - 6).attr('y', y + cellH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(o);
+      svg.append('rect').attr('x', labW).attr('y', y + 1).attr('width', x.range()[1] - labW).attr('height', cellH - 2)
+        .style('fill', 'var(--cds-chart-grid)').style('opacity', 0.45);
+      days.forEach((dd) => {
+        const d = key.get(o + '|' + d3.utcFormat('%Y-%m-%d')(dd));
+        if (!d) return;
+        svg.append('rect').attr('x', x(dd)).attr('y', y + 1).attr('width', Math.max(1, cw - (cw > 3 ? 0.5 : 0))).attr('height', cellH - 2).style('fill', status(d));
+      });
+      const r = sum.get(o);
+      if (!narrow && r) {
+        [['days', String(r.days)], ['median_runs', String(r.median_runs)], ['ts_pct', r.ts_pct + '%']].forEach(([f, v], j) => {
+          svg.append('text').attr('class', 'val').attr('x', W - rightW + (j + 1) * colW - 6).attr('y', y + cellH / 2).attr('dy', '0.35em')
+            .attr('text-anchor', 'end').text(v)
+            .attr('data-source', 'capture_sum').attr('data-field', f).attr('data-where', RGZ.where('outlet', o));
+        });
+      }
+    });
+    svg.append('rect').attr('x', labW).attr('y', top).attr('width', x.range()[1] - labW).attr('height', outlets.length * cellH).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px, py] = d3.pointer(ev, el);
+        const dd = d3.utcDay.floor(x.invert(px));
+        const o = outlets[Math.max(0, Math.min(outlets.length - 1, Math.floor((py - top) / cellH)))];
+        const d = key.get(o + '|' + d3.utcFormat('%Y-%m-%d')(dd));
+        const r = sum.get(o);
+        const lines = [o + ' · ' + d3.utcFormat('%a %-d %b')(dd)];
+        if (d) lines.push(d.runs + ' runs; Top story in ' + d.ts_runs + ', top sections in ' + d.top_runs, label(d));
+        else lines.push('No data recorded');
+        if (narrow && r) lines.push('Whole period: ' + r.days + ' days, ' + r.median_runs + ' runs/day, Top story in ' + r.ts_pct + '% of runs');
+        tip.show(lines, px, py);
+      }).on('pointerleave', () => tip.hide());
+    svg.append('g').attr('transform', `translate(0,${H - 24})`).call(d3.axisBottom(x).ticks(narrow ? 4 : 8).tickFormat(d3.utcFormat('%-d %b')).tickSizeOuter(0));
+  });
+</script>
+
+<script>
+  // ---------- prominence dumbbell ----------
+  const METRICS = {
+    top: { g: 'g_top_pct', r: 'r_top_pct', axis: '% of top-section appearances', fmt: RGZ.fmtPct, min: 0.01, max: 20,
+           tip: (o, k) => (k === 'g' ? o.g_top_rows : o.r_top_rows) + ' of ' + o.top_rows + ' top-section appearances' },
+    ts: { g: 'g_ts_pct', r: 'r_ts_pct', axis: '% of Top-story slots', fmt: RGZ.fmtPct, min: 0.01, max: 20,
+          tip: (o, k) => (k === 'g' ? o.g_ts_slots : o.r_ts_slots) + ' of ' + o.ts_slots + ' Top-story slots' },
+    art: { g: 'g_articles', r: 'r_articles', axis: 'distinct article URLs on the front page', fmt: (v) => String(v), min: 1, max: 400,
+           tip: (o, k) => (k === 'g' ? o.g_heads : o.r_heads) + ' distinct headline versions' },
+  };
+  document.querySelectorAll('#prom-metric').forEach((s) => s.addEventListener('change', () => dash.draw('prom')));
+  dash.draw('prom', (el) => {
+    const s = dash.data('outlets');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the outlet figures'); return; }
+    const sel = document.querySelector('#prom-metric');
+    const m = METRICS[(sel && sel.value) || 'top'];
+    const rows = s.data.slice().sort((a, b) => (b[m.g] || 0) - (a[m.g] || 0));
+    el.replaceChildren();
+    const W = el.clientWidth || 600, narrow = W < 520;
+    const labW = narrow ? 104 : 150, ratioW = narrow ? 40 : 56, zeroW = 30;
+    const rowH = 36, top = 8, H = top + rows.length * rowH + 34;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Coverage of Gaza and the Rohingya by outlet, ' + m.axis);
+    const x0 = labW + zeroW, x1 = W - ratioW - 8;
+    const x = d3.scaleLog().domain([m.min, m.max]).range([x0, x1]).clamp(true);
+    const pos = (v) => (v > 0 ? x(v) : labW + 10);
+    const ticks = m.min === 1 ? [1, 10, 100] : (narrow ? [0.01, 0.1, 1, 10] : [0.01, 0.1, 1, 10]);
+    const ax = svg.append('g').attr('transform', `translate(0,${H - 26})`)
+      .call(d3.axisBottom(x).tickValues(ticks).tickFormat((v) => (m.min === 1 ? String(v) : v + '%')).tickSize(-(H - 26 - top)));
+    ax.select('.domain').remove();
+    svg.append('text').attr('x', labW + 10).attr('y', H - 26 + 15).attr('text-anchor', 'middle').text('0');
+    svg.append('text').attr('x', x1).attr('y', H - 2).attr('text-anchor', 'end').text(m.axis);
+    svg.append('text').attr('x', W).attr('y', top + 4).attr('text-anchor', 'end').attr('dy', '-0.2em').text('× more');
+    const tip = RGZ.tip(el);
+    rows.forEach((o, i) => {
+      const y = top + i * rowH + rowH / 2 + 6;
+      const g = svg.append('g');
+      g.append('text').attr('class', 'lbl').attr('x', 0).attr('y', y).attr('dy', '0.35em').text(o.outlet);
+      const gv = o[m.g], rv = o[m.r];
+      g.append('line').attr('x1', pos(rv)).attr('x2', pos(gv)).attr('y1', y).attr('y2', y)
+        .style('stroke', 'var(--cds-chart-reference)').attr('stroke-width', 2);
+      [['r', rv, RGZ.R()], ['g', gv, RGZ.G()]].forEach(([k, v, c]) => {
+        g.append('circle').attr('cx', pos(v)).attr('cy', y).attr('r', 6).style('fill', c)
+          .style('stroke', 'var(--color-bg)').attr('stroke-width', 2);
+        const right = k === 'g' || pos(v) > pos(gv);
+        const t = g.append('text').attr('class', 'val').attr('y', y - 10).attr('text-anchor', 'middle')
+          .attr('x', pos(v)).text(m.fmt(v))
+          .attr('data-source', 'outlets').attr('data-field', m[k]).attr('data-where', RGZ.where('outlet', o.outlet));
+        if (!right && Math.abs(pos(gv) - pos(rv)) < 40) t.attr('y', y + 18);
+        g.append('rect').attr('x', pos(v) - 12).attr('y', y - 14).attr('width', 24).attr('height', 28).style('fill', 'transparent')
+          .on('pointerenter pointermove', (ev) => {
+            const [px, py] = d3.pointer(ev, el);
+            tip.show([o.outlet + ' · ' + (k === 'g' ? 'Gaza' : 'Rohingya'), m.fmt(v) + ' — ' + m.tip(o, k)], px, py);
+          }).on('pointerleave', () => tip.hide());
+      });
+      const ratio = gv > 0 && rv > 0 ? Math.round(gv / rv) : null;
+      g.append('text').attr('class', 'val').attr('x', W).attr('y', y).attr('dy', '0.35em').attr('text-anchor', 'end')
+        .text(ratio == null ? (rv > 0 ? '—' : 'no R.') : '×' + ratio);
+    });
+  });
+</script>
+
+<script>
+  // ---------- pooled timeline ----------
+  dash.draw('timeline', (el) => {
+    const s = dash.data('pooled'), e = dash.data('events');
+    if (s.status !== 'ok' || !s.data) { RGZ.placeholder(el, s, 'the daily figures'); return; }
+    el.replaceChildren();
+    const data = s.data.map((d) => ({ ...d, t: RGZ.parseDay(d.day) }));
+    const W = el.clientWidth || 600, H = 300, m = { l: 40, r: 12, t: 26, b: 26 };
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Daily share of top-section appearances on Gaza and on the Rohingya, 1 August to 26 November 2026');
+    const x = d3.scaleUtc().domain(d3.extent(data, (d) => d.t)).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, Math.max(5, d3.max(data, (d) => Math.max(d.gaza_pct, d.roh_pct)))]).nice().range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%').tickSize(-(W - m.l - m.r)))
+      .call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 520 ? 4 : 8).tickFormat(d3.utcFormat('%-d %b')));
+    const evs = e.status === 'ok' ? e.data : [];
+    evs.forEach((ev, i) => {
+      const xv = x(RGZ.parseDay(ev.day));
+      const c = ev.topic === 'Gaza' ? RGZ.G() : RGZ.R();
+      svg.append('line').attr('x1', xv).attr('x2', xv).attr('y1', m.t - 4).attr('y2', H - m.b)
+        .style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '2 3');
+      svg.append('circle').attr('cx', xv).attr('cy', m.t - 14).attr('r', 8).style('fill', c);
+      svg.append('text').attr('x', xv).attr('y', m.t - 14).attr('dy', '0.35em').attr('text-anchor', 'middle')
+        .style('fill', '#fff').style('font-size', '10px').style('font-weight', 600).text(i + 1);
+    });
+    const line = (k) => d3.line().x((d) => x(d.t)).y((d) => y(d[k]));
+    svg.append('path').datum(data).attr('d', line('gaza_pct')).style('fill', 'none').style('stroke', RGZ.G()).attr('stroke-width', 2);
+    svg.append('path').datum(data).attr('d', line('roh_pct')).style('fill', 'none').style('stroke', RGZ.R()).attr('stroke-width', 2);
+    const tip = RGZ.tip(el);
+    const cross = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').attr('visibility', 'hidden');
+    const dots = [['gaza_pct', RGZ.G()], ['roh_pct', RGZ.R()]].map(([k, c]) => [k, svg.append('circle').attr('r', 4).style('fill', c)
+      .style('stroke', 'var(--color-bg)').attr('stroke-width', 2).attr('visibility', 'hidden')]);
+    const evMap = new Map(evs.map((ev, i) => [ev.day, (i + 1) + '. ' + ev.event]));
+    svg.append('rect').attr('x', m.l).attr('y', 0).attr('width', W - m.l - m.r).attr('height', H - m.b).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px, py] = d3.pointer(ev, el);
+        const t = x.invert(px);
+        const i = Math.max(0, Math.min(data.length - 1, d3.bisector((d) => d.t).center(data, t)));
+        const d = data[i];
+        cross.attr('x1', x(d.t)).attr('x2', x(d.t)).attr('visibility', 'visible');
+        dots.forEach(([k, c]) => c.attr('cx', x(d.t)).attr('cy', y(d[k])).attr('visibility', 'visible'));
+        const lines = [d3.utcFormat('%a %-d %b %Y')(d.t), 'Gaza ' + RGZ.fmtPct(d.gaza_pct), 'Rohingya ' + RGZ.fmtPct(d.roh_pct), d.outlets + ' outlets scraped'];
+        if (evMap.has(d.day)) lines.push(evMap.get(d.day));
+        tip.show(lines, px, py);
+      })
+      .on('pointerleave', () => { tip.hide(); cross.attr('visibility', 'hidden'); dots.forEach(([, c]) => c.attr('visibility', 'hidden')); });
+  });
+
+  dash.draw('events', (el) => {
+    const e = dash.data('events');
+    el.replaceChildren();
+    if (e.status !== 'ok') { if (e.status === 'error') el.textContent = 'Could not load the key dates.'; return; }
+    e.data.forEach((ev, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+      n.style.background = ev.topic === 'Gaza' ? RGZ.G() : RGZ.R();
+      const body = document.createElement('div');
+      const d = document.createElement('div'); d.className = 'd';
+      d.textContent = d3.utcFormat('%-d %b %Y')(RGZ.parseDay(ev.day)) + ' · ' + ev.topic;
+      const t = document.createElement('div'); t.textContent = ev.event;
+      const o = document.createElement('div'); o.className = 'd';
+      const a = document.createElement('span'); a.textContent = ev.outlets_top_story;
+      a.setAttribute('data-source', 'events'); a.setAttribute('data-field', 'outlets_top_story'); a.setAttribute('data-row', String(i));
+      const b = document.createElement('span'); b.textContent = ev.outlets_top_sections;
+      b.setAttribute('data-source', 'events'); b.setAttribute('data-field', 'outlets_top_sections'); b.setAttribute('data-row', String(i));
+      o.append('Top story at ', a, ' outlets · top sections at ', b);
+      body.append(d, t, o);
+      li.append(n, body);
+      el.append(li);
+    });
+  });
+</script>
+
+<script>
+  // ---------- outlet x day heatmap ----------
+  dash.draw('heat', (el) => {
+    const s = dash.data('daily');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the daily figures'); return; }
+    el.replaceChildren();
+    const outlets = ['Al Jazeera', 'AP News', 'BBC', 'CBS News', 'Fox News', 'New York Times', 'Reuters', 'The Guardian', 'Washington Post', 'Wall Street Journal'];
+    const days = d3.utcDays(RGZ.parseDay('2026-08-01'), d3.utcDay.offset(RGZ.parseDay('2026-11-26'), 1));
+    const key = new Map(s.data.map((d) => [d.outlet + '|' + d.day, d]));
+    const W = el.clientWidth || 600, narrow = W < 520;
+    const labW = narrow ? 92 : 140, cellH = 14, gap = 26, top = 18;
+    const cw = (W - labW) / days.length;
+    const H = top + 2 * (outlets.length * cellH) + gap + 28;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Heatmap of daily top-section share on Gaza and on the Rohingya for each outlet');
+    const x = d3.scaleUtc().domain([days[0], d3.utcDay.offset(days[days.length - 1], 1)]).range([labW, W]);
+    const blocks = [['Gaza / Israeli–Palestinian', 'gaza_pct', 'gaza_rows', RGZ.G(), 25], ['Rohingya', 'roh_pct', 'roh_rows', RGZ.R(), 10]];
+    const tip = RGZ.tip(el);
+    blocks.forEach(([title, k, kn, color, cap], b) => {
+      const y0 = top + b * (outlets.length * cellH + gap);
+      svg.append('text').attr('class', 'lbl').attr('x', labW).attr('y', y0 - 5).text(title + ' (full colour = ' + cap + '%+)');
+      const op = d3.scaleSqrt().domain([0, cap]).range([0, 1]).clamp(true);
+      outlets.forEach((o, i) => {
+        const y = y0 + i * cellH;
+        svg.append('text').attr('x', labW - 6).attr('y', y + cellH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(o);
+        svg.append('rect').attr('x', labW).attr('y', y + 0.5).attr('width', W - labW).attr('height', cellH - 1)
+          .style('fill', 'var(--cds-chart-grid)').style('opacity', 0.35);
+        days.forEach((dd) => {
+          const d = key.get(o + '|' + d3.utcFormat('%Y-%m-%d')(dd));
+          if (!d || d[k] === 0) return;
+          svg.append('rect').attr('x', x(dd)).attr('y', y + 0.5).attr('width', Math.max(1, cw - (cw > 3 ? 0.5 : 0))).attr('height', cellH - 1)
+            .style('fill', color).style('fill-opacity', Math.max(0.12, op(d[k])));
+        });
+      });
+      svg.append('rect').attr('x', labW).attr('y', y0).attr('width', W - labW).attr('height', outlets.length * cellH).style('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px, py] = d3.pointer(ev, el);
+          const dd = d3.utcDay.floor(x.invert(px));
+          const o = outlets[Math.max(0, Math.min(outlets.length - 1, Math.floor((py - y0) / cellH)))];
+          const d = key.get(o + '|' + d3.utcFormat('%Y-%m-%d')(dd));
+          tip.show(d ? [o + ' · ' + d3.utcFormat('%a %-d %b')(dd), title.split(' ')[0] + ': ' + RGZ.fmtPct(d[k]) + ' (' + d[kn] + ' of ' + d.top_rows + ' top-section appearances)']
+                     : [o + ' · ' + d3.utcFormat('%a %-d %b')(dd), 'No scrape recorded'], px, py);
+        }).on('pointerleave', () => tip.hide());
+    });
+    svg.append('g').attr('transform', `translate(0,${H - 24})`).call(d3.axisBottom(x).ticks(narrow ? 4 : 8).tickFormat(d3.utcFormat('%-d %b')).tickSizeOuter(0));
+  });
+</script>
+
+<script>
+  // ---------- stance diverging bars ----------
+  document.querySelectorAll('#stance-weight').forEach((s) => s.addEventListener('change', () => { dash.draw('stance-g'); dash.draw('stance-r'); }));
+  const drawStance = (topic) => (el) => {
+    const s = dash.data('stance');
+    if (s.status !== 'ok' || !s.data) { RGZ.placeholder(el, s, 'the stance figures'); return; }
+    el.replaceChildren();
+    const sel = document.querySelector('#stance-weight');
+    const w = sel && sel.value === 'top' ? 'w' : '';
+    const rows = s.data.filter((r) => r.topic === topic && r[w + 'n'] > 0).sort((a, b) => (b[w ? 'wnet' : 'net'] - a[w ? 'wnet' : 'net']));
+    if (!rows.length) { el.textContent = 'No headlines.'; return; }
+    const W = el.clientWidth || 320, labW = W < 360 ? 92 : 118, netW = 44, rowH = 30, top = 6;
+    const H = top + rows.length * rowH + 22;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Stance of ' + topic + ' headlines by outlet');
+    const x = d3.scaleLinear().domain([-100, 100]).range([labW, W - netW]);
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', top).attr('y2', H - 20).style('stroke', 'var(--cds-chart-axis)');
+    svg.append('g').attr('transform', `translate(0,${H - 20})`).call(d3.axisBottom(x).tickValues([-100, -50, 0, 50, 100]).tickFormat((v) => Math.abs(v) + '%').tickSizeOuter(0));
+    const tip = RGZ.tip(el);
+    rows.forEach((r, i) => {
+      const y = top + i * rowH;
+      const gp = r[w + 'grp_pct'], np = r[w + 'neu_pct'], sp = r[w + 'st_pct'];
+      svg.append('text').attr('class', 'lbl').attr('x', 0).attr('y', y + rowH / 2).attr('dy', '0.35em').text(r.outlet);
+      const segs = [[-np / 2 - gp, gp, RGZ.GRP(), 'grp_pct'], [-np / 2, np, 'var(--cds-chart-muted)', 'neu_pct'], [np / 2, sp, RGZ.ST(), 'st_pct']];
+      segs.forEach(([start, len, c, f]) => {
+        if (len <= 0) return;
+        svg.append('rect').attr('x', x(start) + 1).attr('y', y + 6).attr('width', Math.max(1, x(start + len) - x(start) - 2)).attr('height', rowH - 12)
+          .attr('rx', 2).style('fill', c);
+        if (x(start + len) - x(start) > 26) {
+          svg.append('text').attr('x', (x(start) + x(start + len)) / 2).attr('y', y + rowH / 2).attr('dy', '0.35em').attr('text-anchor', 'middle')
+            .style('fill', f === 'neu_pct' ? 'var(--color-fg)' : '#fff').style('font-size', '11px').text(len + '%')
+            .attr('data-source', 'stance').attr('data-field', w + f).attr('data-where', RGZ.where('outlet', r.outlet) + '&' + RGZ.where('topic', topic));
+        }
+      });
+      const net = r[w ? 'wnet' : 'net'];
+      svg.append('text').attr('class', 'val').attr('x', W).attr('y', y + rowH / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
+        .text((net > 0 ? '+' : '') + d3.format('.2f')(net))
+        .attr('data-source', 'stance').attr('data-field', w ? 'wnet' : 'net').attr('data-where', RGZ.where('outlet', r.outlet) + '&' + RGZ.where('topic', topic));
+      const sides = topic === 'Gaza' ? ['Palestinian side', 'Israeli side'] : ['Rohingya', 'Myanmar state'];
+      svg.append('rect').attr('x', labW).attr('y', y).attr('width', W - labW).attr('height', rowH).style('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px, py] = d3.pointer(ev, el);
+          const unit = w ? ' top-section appearances' : ' headlines';
+          tip.show([r.outlet + ' · ' + topic + ' (' + r[w + 'n'] + unit + ')',
+            'Favours ' + sides[0] + ': ' + gp + '% (' + r[w + 'grp'] + ')', 'Neutral: ' + np + '% (' + r[w + 'neu'] + ')',
+            'Favours ' + sides[1] + ': ' + sp + '% (' + r[w + 'st'] + ')'], px, py);
+        }).on('pointerleave', () => tip.hide());
+    });
+  };
+  dash.draw('stance-g', drawStance('Gaza'));
+  dash.draw('stance-r', drawStance('Rohingya'));
+</script>
+
+<script>
+  // ---------- naming the sides ----------
+  const nmPct = (v) => (v == null ? '—' : d3.format('.1f')(v) + '%');
+  const nmFig = (outlet) => (el) => {
+    const s = dash.data('terms');
+    if (s.status !== 'ok') { el.textContent = '—'; return; }
+    const r = s.data.find((x) => x.outlet === outlet && x.term === 'Hamas');
+    el.textContent = r ? nmPct(r.strip_art_pct) : '—';
+  };
+  dash.draw('nm-aj', nmFig('Al Jazeera'));
+  dash.draw('nm-gu', nmFig('The Guardian'));
+  dash.draw('nm-fox', nmFig('Fox News'));
+  dash.draw('hamas', (el) => {
+    const s = dash.data('terms');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the term counts'); return; }
+    const rows = s.data.filter((r) => r.term === 'Hamas' && r.strip_articles > 0);
+    el.replaceChildren();
+    const W = el.clientWidth || 600, narrow = W < 520, H = narrow ? 340 : 380, m = { l: 44, r: 16, t: 26, b: 40 };
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Each outlet\'s number of Gaza Strip articles against the share whose headline names Hamas');
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.strip_articles) * 1.08]).nice().range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, Math.max(35, d3.max(rows, (r) => r.strip_art_pct) + 3)]).nice().range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%').tickSize(-(W - m.l - m.r)))
+      .call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(narrow ? 4 : 7).tickSizeOuter(0));
+    svg.append('text').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('Gaza Strip articles on the homepage');
+    svg.append('text').attr('x', m.l).attr('y', m.t - 2).attr('dy', '-0.2em').text('Headline names Hamas');
+    const SHORT = { 'The Guardian': 'Guardian', 'AP News': 'AP', 'CBS News': 'CBS', 'Fox News': 'Fox', 'New York Times': 'NYT', 'Wall Street Journal': 'WSJ', 'Washington Post': 'Wash. Post' };
+    const tip = RGZ.tip(el), boxes = [];
+    const hit = (b) => b.x < m.l || b.x + b.width > W || boxes.some((o) => b.x < o.x + o.width && b.x + b.width > o.x && b.y < o.y + o.height && b.y + b.height > o.y);
+    rows.slice().sort((a, b) => b.strip_articles - a.strip_articles).forEach((r) => {
+      const few = r.strip_articles < 15, cx = x(r.strip_articles), cy = y(r.strip_art_pct);
+      svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 6)
+        .style('fill', few ? 'var(--color-bg)' : RGZ.G()).style('stroke', few ? RGZ.G() : 'var(--color-bg)').attr('stroke-width', 2);
+      boxes.push({ x: cx - 7, y: cy - 7, width: 14, height: 14 });
+      const t = svg.append('text').attr('class', 'lbl').attr('dy', '0.35em')
+        .text((narrow ? SHORT[r.outlet] || r.outlet : r.outlet) + '  ' + d3.format('.0f')(r.strip_art_pct) + '%');
+      for (const [dx, dy, anchor] of [[10, 0, 'start'], [-10, 0, 'end'], [10, -13, 'start'], [10, 13, 'start'], [-10, -13, 'end'], [-10, 13, 'end'], [0, -16, 'middle'], [0, 18, 'middle']]) {
+        t.attr('x', cx + dx).attr('y', cy + dy).attr('text-anchor', anchor);
+        const b = t.node().getBBox();
+        if (!hit(b)) { boxes.push(b); break; }
+      }
+      svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 14).style('fill', 'transparent')
+        .on('pointerenter pointermove', (ev) => {
+          const [px, py] = d3.pointer(ev, el);
+          tip.show([r.outlet, 'Hamas named in ' + r.strip_art_mentions + ' of ' + r.strip_articles + ' Gaza Strip articles (' + nmPct(r.strip_art_pct) + ')' + (few ? ' — small base' : ''),
+            'Data ' + d3.utcFormat('%-d %b')(RGZ.parseDay(r.from)) + ' – ' + d3.utcFormat('%-d %b %Y')(RGZ.parseDay(r.to))], px, py);
+        }).on('pointerleave', () => tip.hide());
+    });
+  });
+  dash.draw('terms', (el) => {
+    const s = dash.data('terms');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the term counts'); return; }
+    el.replaceChildren();
+    const terms = [...new Set(s.data.map((r) => r.term))];
+    const order = s.data.filter((r) => r.term === 'Hamas').sort((a, b) => b.strip_pct - a.strip_pct || b.pct - a.pct).map((r) => r.outlet);
+    const by = new Map(s.data.map((r) => [r.outlet + '|' + r.term, r]));
+    const W = Math.max(el.clientWidth || 700, 680), labW = 132, headH = 92, rowH = 28;
+    const cw = (W - labW) / terms.length, H = headH + order.length * rowH + 4;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Share of each outlet\'s Gaza and West Bank headlines using each term');
+    const op = d3.scaleSqrt().domain([0, 75]).range([0.04, 1]).clamp(true);
+    terms.forEach((t, j) => {
+      svg.append('text').attr('class', 'lbl').attr('transform', `translate(${labW + j * cw + cw / 2},${headH - 8}) rotate(-40)`).text(t);
+    });
+    const tip = RGZ.tip(el);
+    order.forEach((o, i) => {
+      const y = headH + i * rowH;
+      svg.append('text').attr('class', 'lbl').attr('x', 0).attr('y', y + rowH / 2).attr('dy', '0.35em').text(o);
+      terms.forEach((t, j) => {
+        const r = by.get(o + '|' + t); if (!r) return;
+        const cx = labW + j * cw;
+        svg.append('rect').attr('x', cx + 1).attr('y', y + 1).attr('width', cw - 2).attr('height', rowH - 2).attr('rx', 2)
+          .style('fill', RGZ.G()).style('opacity', op(r.pct));
+        svg.append('text').attr('x', cx + cw / 2).attr('y', y + rowH / 2).attr('dy', '0.35em').attr('text-anchor', 'middle')
+          .style('fill', r.pct >= 30 ? '#fff' : 'var(--color-fg)').style('font-size', '11px')
+          .text(r.pct === 0 ? '0' : d3.format('.0f')(r.pct) + '%')
+          .attr('data-source', 'terms').attr('data-field', 'pct').attr('data-where', RGZ.where('outlet', o) + '&' + RGZ.where('term', t));
+        svg.append('rect').attr('x', cx).attr('y', y).attr('width', cw).attr('height', rowH).style('fill', 'transparent')
+          .on('pointermove', (ev) => {
+            const [px, py] = d3.pointer(ev, el);
+            tip.show([o + ' · ' + t, r.mentions + ' of ' + r.headlines + ' Gaza / West Bank headlines (' + nmPct(r.pct) + ')'], px, py);
+          }).on('pointerleave', () => tip.hide());
+      });
+    });
+  });
+</script>
+
+<script>
+  // ---------- tables ----------
+  const td = (v, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = v == null ? '—' : v; return c; };
+  dash.draw('otable', (el) => {
+    const s = dash.data('outlets');
+    el.replaceChildren();
+    if (s.status !== 'ok') { const tr = document.createElement('tr'); tr.append(td(s.status === 'error' ? 'Could not load the outlet figures.' : '—')); el.append(tr); return; }
+    s.data.slice().sort((a, b) => b.g_top_pct - a.g_top_pct).forEach((o) => {
+      const tr = document.createElement('tr');
+      tr.append(td(o.outlet), td(o.ts_slots), td(o.g_top_pct), td(o.r_top_pct), td(o.g_ts_pct), td(o.r_ts_pct),
+        td(o.g_articles), td(o.r_articles), td(o.g_net), td(o.r_net), td(o.first_day));
+      el.append(tr);
+    });
+  });
+  let hPage = 0;
+  const hRedraw = () => { dash.draw('htable'); dash.draw('hcount'); dash.draw('hpage'); };
+  document.querySelectorAll('#h-topic, #h-outlet, #h-stance, #h-top, #h-sort').forEach((s) => s.addEventListener('change', () => { hPage = 0; hRedraw(); }));
+  document.querySelectorAll('#h-prev').forEach((b) => b.addEventListener('click', () => { hPage = Math.max(0, hPage - 1); hRedraw(); }));
+  document.querySelectorAll('#h-next').forEach((b) => b.addEventListener('click', () => { hPage += 1; hRedraw(); }));
+  const PER = 50;
+  const fmtRange = (a, b) => (!a ? 'Never' : a === b ? a : (a.slice(0, 10) === b.slice(0, 10) ? a + '–' + b.slice(11) : a + ' – ' + b));
+  const hSide = (h) => (h.stance === 0 ? '0' : ((h.topic === 'Gaza') === (h.stance === -1) ? 'grp' : 'st'));
+  const hState = (data) => {
+    const v = (id) => { const e = document.querySelector(id); return e ? e.value : ''; };
+    const topic = v('#h-topic') || 'Rohingya', outlet = v('#h-outlet'), st = v('#h-stance'), tp = v('#h-top'), sort = v('#h-sort') || 'hours';
+    const byTime = (a, b) => (a.first_seen < b.first_seen ? -1 : a.first_seen > b.first_seen ? 1 : 0);
+    const cmp = {
+      hours: (a, b) => b.top_hours - a.top_hours || b.appearances - a.appearances || -byTime(a, b),
+      new: (a, b) => -byTime(a, b),
+      old: byTime,
+    }[sort];
+    const all = data.filter((h) => h.topic === topic && (!outlet || h.outlet === outlet) && (!st || hSide(h) === st)
+      && (!tp || (tp === 'top' ? h.top_hours > 0 : h.top_hours === 0))).sort(cmp);
+    const pages = Math.max(1, Math.ceil(all.length / PER));
+    hPage = Math.min(hPage, pages - 1);
+    return { topic, all, pages };
+  };
+  dash.draw('hcount', (el) => {
+    const s = dash.data('headlines');
+    if (s.status !== 'ok') { el.textContent = '—'; return; }
+    const { all } = hState(s.data);
+    el.textContent = all.length + ' headlines match; ' + all.filter((h) => h.top_hours > 0).length + ' of them reached a top section.';
+  });
+  dash.draw('hpage', (el) => {
+    const s = dash.data('headlines');
+    if (s.status !== 'ok') { el.textContent = '—'; return; }
+    const { all, pages } = hState(s.data);
+    el.textContent = all.length ? 'Page ' + (hPage + 1) + ' of ' + pages : '';
+  });
+  dash.draw('htable', (el) => {
+    const s = dash.data('headlines');
+    const prev = document.getElementById('h-prev') || {}, next = document.getElementById('h-next') || {};
+    el.replaceChildren();
+    if (s.status !== 'ok') {
+      const tr = document.createElement('tr'); const c = td(s.status === 'error' ? 'Could not load the articles.' : '—'); c.colSpan = 8; tr.append(c); el.append(tr);
+      prev.disabled = true; next.disabled = true; return;
+    }
+    const { topic, all, pages } = hState(s.data);
+    const sideOf = (h) => (h.stance === 0 ? '0' : ((h.topic === 'Gaza') === (h.stance === -1) ? 'grp' : 'st'));
+    const label = { grp: topic === 'Gaza' ? 'Pro-Palestinian' : 'Pro-Rohingya', '0': 'Neutral', st: topic === 'Gaza' ? 'Pro-Israel' : 'Pro-Myanmar' };
+    const rows = all.slice(hPage * PER, hPage * PER + PER);
+    prev.disabled = hPage === 0; next.disabled = hPage >= pages - 1;
+    if (!rows.length) { const tr = document.createElement('tr'); const c = td('No headlines match these filters.'); c.colSpan = 8; tr.append(c); el.append(tr); return; }
+    rows.forEach((h) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', h.id);
+      const side = sideOf(h);
+      const chip = document.createElement('span'); chip.className = 'rgz-chip'; chip.textContent = label[side];
+      if (side !== '0') { chip.style.background = side === 'grp' ? RGZ.GRP() : RGZ.ST(); chip.style.color = '#fff'; chip.style.borderColor = 'transparent'; }
+      const sc = td('', 'txt'); sc.append(chip);
+      const lk = td('', 'txt rgz-url');
+      if (h.url) {
+        const a = document.createElement('a'); a.href = h.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = h.url.replace(/^https?:\/\/(www\.)?/, ''); a.title = h.url; lk.append(a);
+      } else lk.textContent = '—';
+      tr.append(td(h.outlet, 'txt'), td(h.title_start, 'txt'), sc, td(h.cue, 'txt'),
+        td(fmtRange(h.top_from, h.top_to), 'txt rgz-nowrap'), td(h.top_hours), td(h.first_seen, 'txt rgz-nowrap'), lk);
+      el.append(tr);
+    });
+  });
+</script>
+</main>
+<script>dash.start('data', ["capture", "daily", "events", "headlines", "outlets", "terms"]);</script>
+</body>
+</html>
