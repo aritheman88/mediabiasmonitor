@@ -143,7 +143,7 @@
       <span class="rgz-key"><span class="rgz-sw" data-draw="sw-g"></span>Outlet</span>
       <span class="rgz-key"><span class="rgz-sw rgz-hollow"></span>Fewer than 15 articles, too few to compare</span>
     </div>
-    <p class="rgz-sub">Each dot is an outlet: how many articles about the Gaza Strip it put on its homepage (across), and the share of them whose headline mentions Hamas (up). Articles about the West Bank or settlers are left out, since Hamas rarely features there. An article counts as naming Hamas if any version of its headline did. To get enough articles, this section counts every homepage section from each outlet's first scrape (January to April 2026) to 4 December, plus Reuters' RSS feed, a longer window than the rest of the page. Article counts also reflect how long and how often each outlet was scraped; the Washington Post scraper started on 27 September.</p>
+    <p class="rgz-sub">Each dot is an outlet: how many articles about the Gaza Strip it put on its homepage (across, on a log scale), and the share of them whose headline mentions Hamas (up). Articles about the West Bank or settlers are left out, since Hamas rarely features there. An article counts as naming Hamas if any version of its headline did. To get enough articles, this section counts every homepage section from each outlet's first scrape (January to April 2026) to 4 December, plus Reuters' RSS feed, a longer window than the rest of the page. Article counts also reflect how long and how often each outlet was scraped; the Washington Post scraper started on 27 September. Al Jazeera's ticker items carry no article link, so each counts as one article. <a href="../hamas/">More on this, with the article list</a>.</p>
     <div class="rgz-chart rgz-mid" id="hamas-chart" data-draw="hamas" data-source="terms"></div>
     <h3 class="rgz-h3">Every term, outlet by outlet</h3>
     <p class="rgz-sub">Share of each outlet's Gaza / West Bank headlines that use the term; darker is more often. Point at a cell for the count.</p>
@@ -733,12 +733,12 @@
     const W = el.clientWidth || 600, narrow = W < 520, H = narrow ? 340 : 380, m = { l: 44, r: 16, t: 26, b: 40 };
     const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
       .attr('role', 'img').attr('aria-label', 'Each outlet\'s number of Gaza Strip articles against the share whose headline names Hamas');
-    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.strip_articles) * 1.08]).nice().range([m.l, W - m.r]);
+    const x = d3.scaleLog().domain([4, 1000]).range([m.l, W - m.r]);
     const y = d3.scaleLinear().domain([0, Math.max(35, d3.max(rows, (r) => r.strip_art_pct) + 3)]).nice().range([H - m.b, m.t]);
     svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%').tickSize(-(W - m.l - m.r)))
       .call((g) => g.select('.domain').remove());
-    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(narrow ? 4 : 7).tickSizeOuter(0));
-    svg.append('text').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('Gaza Strip articles on the homepage');
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(narrow ? [5, 20, 100, 500] : [5, 10, 20, 50, 100, 200, 500, 1000]).tickFormat(d3.format('d')).tickSizeOuter(0));
+    svg.append('text').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('Gaza Strip articles on the homepage (log scale)');
     svg.append('text').attr('x', m.l).attr('y', m.t - 2).attr('dy', '-0.2em').text('Headline names Hamas');
     const SHORT = { 'The Guardian': 'Guardian', 'AP News': 'AP', 'CBS News': 'CBS', 'Fox News': 'Fox', 'New York Times': 'NYT', 'Wall Street Journal': 'WSJ', 'Washington Post': 'Wash. Post' };
     const tip = RGZ.tip(el), boxes = [];

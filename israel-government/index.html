@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Netanyahu out, Eisenkot in · Media Bias Monitor</title>
+<meta name="description" content="How ten English-language international news homepages covered Israel's 2026 election and Gadi Eisenkot's replacement of Benjamin Netanyahu.">
+<meta property="og:title" content="Netanyahu out, Eisenkot in: the coverage">
+<meta property="og:description" content="Ten international news homepages: how much attention Israel's change of government got, and how they told it.">
+<meta property="og:image" content="https://mediabiasmonitor.com/israel-government/charts/timeline.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/d3.v7.9.0.min.js"></script>
+<script src="../assets/dash.js"></script>
+<style>
+  .rgz { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-sans); color: var(--color-fg); }
+  .rgz h1 { font-family: var(--font-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .rgz h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .rgz p { margin: 0; max-width: 72ch; line-height: 1.5; }
+  .rgz-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .rgz-lede { font-size: var(--cds-font-size-body); }
+  .rgz-lede b { font-variant-numeric: tabular-nums; }
+  .rgz-sec { display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .rgz-row { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+  .rgz-key { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .rgz-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .rgz-sw.sq { border-radius: 2px; }
+  .rgz-chart { position: relative; width: 100%; min-width: 0; }
+  .rgz-chart svg { display: block; overflow: visible; }
+  .rgz-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-sans); }
+  .rgz-chart .lbl { fill: var(--color-fg); }
+  .rgz-chart .val { fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .rgz-chart .tick line { stroke: var(--cds-chart-grid); }
+  .rgz-chart .domain { stroke: var(--cds-chart-axis); }
+  .rgz-tall { min-height: 420px; }
+  .rgz-mid { min-height: 300px; }
+  .rgz-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 8px 10px; font-size: var(--cds-font-size-caption); max-width: 280px; z-index: 5; display: flex; flex-direction: column; gap: 2px; }
+  .rgz-tip .t { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .rgz-tip .m { color: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+  .rgz-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-lg); }
+  .rgz-two > * { min-width: 0; }
+  .rgz-panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
+  .rgz-panel h3 { margin: 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .rgz-wrap { overflow-x: auto; }
+  .rgz table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .rgz th { text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: bottom; }
+  .rgz td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .rgz th:first-child, .rgz td:first-child, .rgz td.txt, .rgz th.txt { text-align: left; }
+  .rgz td.txt { max-width: 46ch; }
+  .rgz-ev { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-lg); font-size: var(--cds-font-size-caption); }
+  .rgz-ev li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+  .rgz-ev .n { width: 20px; height: 20px; border-radius: 50%; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; }
+  .rgz-ev .d { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .rgz-url a { display: inline-block; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: var(--color-link, var(--color-fg)); }
+  .rgz-nowrap { white-space: nowrap; }
+  .rgz-btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 4px 10px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+  .rgz-btn:disabled { opacity: 0.45; cursor: default; }
+  .rgz-chip { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; white-space: nowrap; border: 1px solid var(--color-border-line); }
+  .rgz-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 90ch; line-height: 1.45; }
+  .rgz details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+  .rgz details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .rgz details ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 90ch; line-height: 1.45; font-size: var(--cds-font-size-caption); }
+  .rgz-byline { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg); }
+  .rgz-hollow { box-sizing: border-box; border: 2px solid var(--series-g); background: transparent; }
+  .rgz-ring { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1.6px solid var(--color-fg); box-sizing: border-box; }
+  .rgz-faint { opacity: 0.4; }
+  .rgz .rgz-h3 { margin: var(--cds-gap-sm) 0 0; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  #terms-chart { min-width: 680px; }
+</style>
+</head>
+<body>
+<nav class="site-nav"><a class="brand" href="/">Media Bias Monitor</a><a href="/">All studies</a></nav>
+<main class="site-main">
+<div class="rgz">
+  <header class="rgz-sec" id="top">
+    <h1>Netanyahu Out, Eisenkot In</h1>
+    <p class="rgz-sub">How ten English-language international news homepages covered Israel's election and change of government · 1 Sep – 11 Dec 2026</p>
+    <p class="rgz-lede">Israelis voted on 27 October. On 10 December the Knesset approved Gadi Eisenkot's coalition, ending Benjamin Netanyahu's time as prime minister. Every outlet led its homepage with the vote. In between, attention differed widely. The New York Times gave the story <b>15%</b> of its Top-story slots from the last week of the campaign to the handover, and AP <b>7%</b> of its top-section appearances. The Washington Post gave it <b>1%</b>, and its Top story missed election night. How the story was told differed too: <b>76%</b> of Fox News' headlines on it named Netanyahu and <b>7%</b> named Eisenkot. Al Jazeera and the Guardian were the likeliest to frame it through Israel's Arab citizens and parties.</p>
+  </header>
+
+  <section class="rgz-sec" id="timeline">
+    <h2>When the story made the top of the homepage</h2>
+    <p class="rgz-sub">Daily share of top-section appearances (Top story + Top articles) about the election and the change of government, averaged over outlets, so AP's hourly scrape doesn't outweigh the rest. Grey bands are days with no data. Numbered markers are the key dates listed below.</p>
+    <div class="rgz-chart rgz-mid" id="timeline-chart" data-draw="timeline"></div>
+    <ol class="rgz-ev" data-draw="events"></ol>
+  </section>
+
+  <section class="rgz-sec" id="prominence">
+    <h2>Outlet by outlet, stage by stage</h2>
+    <p class="rgz-sub">Share of each outlet's top-section appearances that were about the story, in each stage from the campaign's last week (19 Oct) to the day after the vote (11 Dec); darker is more. The last two columns count Top-story slots only: their share, and the days on which the story led the homepage at least once. Point at a cell for the counts.</p>
+    <div class="rgz-wrap"><div class="rgz-chart rgz-mid" id="prom-chart" data-draw="prom"></div></div>
+    <p class="rgz-note">The New York Times has no "Top articles" section in the data, so its shares are of its Top story alone. Reuters' homepage was captured on only a few runs a day (708 top-section appearances over the whole window, none on some days), so its figures rest on a small base. Shares are normalised within each outlet, because AP was scraped hourly, the Wall Street Journal six times a day, and most others nine.</p>
+  </section>
+
+  <section class="rgz-sec" id="whose">
+    <h2>Whose story: the outgoing or the incoming prime minister</h2>
+    <div class="rgz-row">
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-r"></span>Headline names Netanyahu</span>
+      <span class="rgz-key"><span class="rgz-sw" data-draw="sw-g"></span>Headline names Eisenkot</span>
+    </div>
+    <p class="rgz-sub">Share of each outlet's distinct headlines about the election and change of government, 1 Sep – 11 Dec, that name each man. A headline can name both or neither. The number on the right is how many headlines the outlet ran on the story.</p>
+    <div class="rgz-chart rgz-mid" id="whose-chart" data-draw="whose"></div>
+    <p class="rgz-note">Before election day hardly any outlet named Eisenkot in a headline. After it most narrowed the gap, but Fox News did not: from election day on, it named Netanyahu in 26 of its 31 headlines on the story and Eisenkot in 2, and four of its headlines called him "Netanyahu rival" instead. The Wall Street Journal ran only 18 headlines on the story and never named Eisenkot.</p>
+  </section>
+
+  <section class="rgz-sec" id="angles">
+    <h2>The angles each outlet brought in</h2>
+    <p class="rgz-sub">Share of each outlet's headlines on the story that also mention the theme; darker is more often. Point at a cell for the count.</p>
+    <div class="rgz-wrap"><div class="rgz-chart rgz-mid" id="angles-chart" data-draw="angles"></div></div>
+    <p class="rgz-note">Counted on the headline alone, with any stored summary cut off. Bases are small for CBS (29 headlines), Fox (41) and the Wall Street Journal (18). Al Jazeera's count includes its homepage ticker and most-read items. Descriptions of the two men ("far-right", "centrist", "ex-military chief") appear in too few headlines to compare outlets; they are mostly in the summaries, which only some outlets store.</p>
+  </section>
+
+  <section class="rgz-sec" id="articles">
+    <h2>The headlines behind the numbers</h2>
+    <p>Every headline counted as being about the election and change of government. Only the first four words are shown; follow the link to read the article.</p>
+    <div class="rgz-row">
+      <select class="dash-select" id="a-outlet" aria-label="Outlet">
+        <option value="">All outlets</option>
+        <option>Al Jazeera</option><option>AP News</option><option>BBC</option><option>CBS News</option><option>Fox News</option>
+        <option>New York Times</option><option>Reuters</option><option>The Guardian</option><option>Washington Post</option><option>Wall Street Journal</option>
+      </select>
+      <select class="dash-select" id="a-top" aria-label="Placement">
+        <option value="">All placements</option>
+        <option value="ts">Reached the Top story</option>
+        <option value="top">Reached a top section</option>
+        <option value="none">Never in a top section</option>
+      </select>
+      <select class="dash-select" id="a-sort" aria-label="Sort">
+        <option value="new">Newest first</option>
+        <option value="old">Oldest first</option>
+        <option value="top">Most top-section appearances</option>
+      </select>
+    </div>
+    <p class="rgz-sub" data-draw="acount">—</p>
+    <div class="rgz-wrap">
+      <table>
+        <thead><tr><th class="txt">Outlet</th><th class="txt">Headline (first 4 words)</th><th>Top-section appearances</th><th>Of them Top story</th><th class="txt">First seen</th><th class="txt">Link</th></tr></thead>
+        <tbody data-draw="atable"></tbody>
+      </table>
+    </div>
+    <div class="rgz-row">
+      <button type="button" class="rgz-btn" id="a-prev">‹ Previous</button>
+      <span class="rgz-sub" data-draw="apage">—</span>
+      <button type="button" class="rgz-btn" id="a-next">Next ›</button>
+    </div>
+    <p class="rgz-note">An appearance is one headline found in one scrape, so the counts depend on how often the outlet was scraped. Times are Israel time.</p>
+  </section>
+
+  <details id="method">
+    <summary>Method and caveats</summary>
+    <ul>
+      <li>Source: my own scrapes of the homepages of Al Jazeera, AP News, BBC, CBS News, Fox News, New York Times, Reuters, The Guardian, Washington Post and Wall Street Journal, 1 September to 11 December 2026 (Israel time). Nothing was recorded on 9–16 October or 20–21 November. Prominence uses homepage placements only; the headline counts also include Reuters' RSS feed.</li>
+      <li>Topic: a headline counts if it names a party or player in the contest (Eisenkot, the Knesset, Likud, Yashar, Herzog, Bennett, Lapid, Gantz), or names Israel or Netanyahu together with an election or government-change term (vote, polls, coalition, oust, new government, caretaker, and similar). The rules were checked by reading every matched headline and every near miss mentioning Netanyahu; stories about Netanyahu that don't concern his hold on power, such as his UN speech or Iran policy, are left out. The rules are in the data files.</li>
+      <li>Matching is on the headline alone. Several outlets store a summary with the headline; it was cut off at its separator, or matched against a shorter scraped version of the same article.</li>
+      <li>Top sections are "Top story" and "Top articles". The Guardian's Top story was recorded reliably from late October, and the Washington Post scraper started on 27 September, so the outlet comparison starts on 19 October.</li>
+      <li>This page measures attention and which themes appear, not which side a headline favours.</li>
+    </ul>
+  </details>
+  <p class="rgz-byline">Ariel Paz-Sawicki, independent researcher · <a href="https://x.com/ArielSawicki88" target="_blank" rel="noopener noreferrer">@ArielSawicki88</a> · <a href="mailto:contact@mediabiasmonitor.com">contact@mediabiasmonitor.com</a></p>
+  <p class="rgz-note">Data files: <a href="data/daily.json">daily.json</a> · <a href="data/outlets.json">outlets.json</a> · <a href="data/themes.json">themes.json</a> · <a href="data/articles.json">articles.json</a> · <a href="data/events.json">events.json</a> · <a href="data/periods.json">periods.json</a>. Chart: <a href="charts/timeline.png">timeline.png</a>.</p>
+</div>
+<script>
+  window.RGZ = window.RGZ || {};
+  RGZ.parseDay = d3.utcParse('%Y-%m-%d');
+  RGZ.fmtDay = d3.utcFormat('%-d %b');
+  RGZ.fmtPct = (v) => (v == null ? 'n/a' : d3.format('.2~f')(v) + '%');
+  RGZ.G = () => dash.colors[0];
+  RGZ.R = () => dash.colors[1];
+  RGZ.GRP = () => dash.colors[2];
+  RGZ.ST = () => dash.colors[3];
+  RGZ.placeholder = (el, st, what) => {
+    el.replaceChildren();
+    el.textContent = st && st.status === 'error' ? 'Could not load ' + what + '.' : '—';
+  };
+  RGZ.tip = (box) => {
+    const t = document.createElement('div');
+    t.className = 'rgz-tip';
+    t.hidden = true;
+    box.appendChild(t);
+    return {
+      show(lines, x, y) {
+        t.replaceChildren(...lines.map((l, i) => { const d = document.createElement('div'); d.className = i === 0 ? 't' : 'm'; d.textContent = l; return d; }));
+        t.hidden = false;
+        const bw = box.clientWidth, tw = t.offsetWidth, th = t.offsetHeight;
+        let lx = x + 14; if (lx + tw > bw) lx = Math.max(0, x - tw - 14);
+        let ly = y - th - 10; if (ly < 0) ly = y + 14;
+        t.style.left = lx + 'px'; t.style.top = ly + 'px';
+      },
+      hide() { t.hidden = true; },
+    };
+  };
+  RGZ.where = (k, v) => k + '=' + String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
+
+</script>
+<script>
+  const SHORT = { 'The Guardian': 'Guardian', 'AP News': 'AP', 'CBS News': 'CBS', 'Fox News': 'Fox', 'New York Times': 'NYT', 'Wall Street Journal': 'WSJ', 'Washington Post': 'Wash. Post' };
+  const f1 = (v) => (v == null ? '—' : (v > 0 && v < 1 ? d3.format('.1f')(v) : d3.format('.0f')(v)) + '%');
+  dash.draw('sw-g', (el) => { el.style.background = RGZ.G(); });
+  dash.draw('sw-r', (el) => { el.style.background = RGZ.R(); });
+
+  // ---------- pooled timeline ----------
+  dash.calc('pooled', { inputs: ['daily'], fn: (daily) => {
+    const by = d3.group(daily, (x) => x.day);
+    return [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([day, xs]) => ({ day, outlets: xs.length, pct: d3.mean(xs, (x) => x.pct) }));
+  } });
+  dash.draw('timeline', (el) => {
+    const s = dash.data('pooled'), e = dash.data('events');
+    if (s.status !== 'ok' || e.status !== 'ok') { RGZ.placeholder(el, s, 'the daily figures'); return; }
+    el.replaceChildren();
+    const W = el.clientWidth || 700, H = 300, m = { l: 40, r: 12, t: 30, b: 28 };
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Daily share of top-section appearances about the change of government, averaged over outlets');
+    const t0 = RGZ.parseDay('2026-09-01'), t1 = RGZ.parseDay('2026-12-12');
+    const x = d3.scaleUtc().domain([t0, t1]).range([m.l, W - m.r]);
+    const pts = s.data.map((r) => ({ ...r, t: RGZ.parseDay(r.day) }));
+    const y = d3.scaleLinear().domain([0, d3.max(pts, (p) => p.pct) * 1.1]).nice().range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%').tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(d3.utcMonth.every(1)).tickFormat(d3.utcFormat('%b')).tickSizeOuter(0));
+    for (const [a, b] of [['2026-10-09', '2026-10-17'], ['2026-11-20', '2026-11-22']])
+      svg.append('rect').attr('x', x(RGZ.parseDay(a))).attr('y', m.t).attr('width', x(RGZ.parseDay(b)) - x(RGZ.parseDay(a))).attr('height', H - m.b - m.t).style('fill', 'var(--cds-chart-grid)').style('opacity', 0.7);
+    const have = new Set(pts.map((p) => p.day));
+    const line = d3.line().defined((p) => p.ok).x((p) => x(p.t)).y((p) => y(p.pct));
+    const full = d3.utcDays(t0, t1).map((t) => { const k = d3.utcFormat('%Y-%m-%d')(t); const p = pts.find((q) => q.day === k); return p ? { ...p, ok: true } : { t, ok: false }; });
+    svg.append('path').datum(full).attr('d', d3.area().defined((p) => p.ok).x((p) => x(p.t)).y0(y(0)).y1((p) => y(p.pct))).style('fill', RGZ.G()).style('opacity', 0.2);
+    svg.append('path').datum(full).attr('d', line).style('fill', 'none').style('stroke', RGZ.G()).attr('stroke-width', 2);
+    e.data.forEach((ev, i) => {
+      const ex = x(RGZ.parseDay(ev.day));
+      svg.append('line').attr('x1', ex).attr('x2', ex).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '2,3');
+      svg.append('circle').attr('cx', ex).attr('cy', m.t - 12).attr('r', 8).style('fill', 'var(--color-fg-muted)');
+      svg.append('text').attr('x', ex).attr('y', m.t - 12).attr('dy', '0.35em').attr('text-anchor', 'middle').style('fill', 'var(--color-bg)').style('font-size', '10px').text(i + 1);
+    });
+    const tip = RGZ.tip(el);
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px, py] = d3.pointer(ev, el), t = d3.utcDay.round(x.invert(px)), k = d3.utcFormat('%Y-%m-%d')(t), p = pts.find((q) => q.day === k);
+        tip.show([RGZ.fmtDay(t), p ? f1(p.pct) + ' of top-section appearances (mean of ' + p.outlets + ' outlets)' : 'No data'], px, py);
+      }).on('pointerleave', () => tip.hide());
+  });
+  dash.draw('events', (el) => {
+    const e = dash.data('events'); el.replaceChildren(); if (e.status !== 'ok') return;
+    e.data.forEach((ev, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="n" style="background: var(--color-fg-muted)"></span><span><span class="d"></span> · <span class="l"></span></span>';
+      li.querySelector('.n').textContent = i + 1; li.querySelector('.d').textContent = RGZ.fmtDay(RGZ.parseDay(ev.day)); li.querySelector('.l').textContent = ev.label;
+      el.appendChild(li);
+    });
+  });
+
+  // ---------- grid helper: rows x columns of shaded cells ----------
+  const grid = (el, rows, cols, cell, label, max) => {
+    el.replaceChildren();
+    const W = Math.max(el.clientWidth || 700, 640), labW = 132, headH = 112, rowH = 28, cw = (W - labW - 80) / cols.length, H = headH + rows.length * rowH + 4;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', label);
+    const op = d3.scaleSqrt().domain([0, max]).range([0.04, 1]).clamp(true), tip = RGZ.tip(el);
+    cols.forEach((c, j) => svg.append('text').attr('class', 'lbl').attr('transform', `translate(${labW + j * cw + cw / 2},${headH - 8}) rotate(-35)`).text(c.name));
+    rows.forEach((o, i) => {
+      const y0 = headH + i * rowH;
+      svg.append('text').attr('class', 'lbl').attr('x', 0).attr('y', y0 + rowH / 2).attr('dy', '0.35em').text(o);
+      cols.forEach((c, j) => {
+        const v = cell(o, c); if (!v) return;
+        const cx = labW + j * cw;
+        if (v.shade != null) svg.append('rect').attr('x', cx + 1).attr('y', y0 + 1).attr('width', cw - 2).attr('height', rowH - 2).attr('rx', 2).style('fill', RGZ.G()).style('opacity', op(v.shade));
+        svg.append('text').attr('x', cx + cw / 2).attr('y', y0 + rowH / 2).attr('dy', '0.35em').attr('text-anchor', 'middle')
+          .style('fill', v.shade != null && op(v.shade) > 0.6 ? '#fff' : 'var(--color-fg)').style('font-size', '11px').text(v.text);
+        svg.append('rect').attr('x', cx).attr('y', y0).attr('width', cw).attr('height', rowH).style('fill', 'transparent')
+          .on('pointermove', (ev) => { const [px, py] = d3.pointer(ev, el); tip.show([o + ' · ' + c.name, v.tip], px, py); }).on('pointerleave', () => tip.hide());
+      });
+    });
+  };
+
+  // ---------- outlets x stages ----------
+  dash.draw('prom', (el) => {
+    const s = dash.data('outlets'), p = dash.data('periods');
+    if (s.status !== 'ok' || p.status !== 'ok') { RGZ.placeholder(el, s, 'the outlet figures'); return; }
+    const by = new Map(s.data.map((r) => [r.outlet, r]));
+    const fmtR = (a, b) => RGZ.fmtDay(RGZ.parseDay(a)) + (a === b ? '' : ' – ' + RGZ.fmtDay(RGZ.parseDay(b)));
+    const cols = [{ name: 'Whole window', k: 'all', note: '19 Oct – 11 Dec' }, ...p.data.map((q, i) => ({ name: q.period, k: 'p' + i, note: fmtR(q.from, q.to) })),
+      { name: 'Top-story share', k: 'ts' }, { name: 'Days leading', k: 'lead' }];
+    const rows = s.data.slice().sort((a, b) => b.all_pct - a.all_pct).map((r) => r.outlet);
+    grid(el, rows, cols, (o, c) => {
+      const r = by.get(o);
+      if (c.k === 'ts') return { shade: r.ts_pct, text: f1(r.ts_pct), tip: f1(r.ts_pct) + ' of ' + r.ts_slots + ' Top-story slots, 19 Oct – 11 Dec' };
+      if (c.k === 'lead') return { shade: null, text: r.lead_days + ' / ' + r.days, tip: 'Led the homepage at least once on ' + r.lead_days + ' of ' + r.days + ' days with data' };
+      const v = r[c.k + '_pct'];
+      return { shade: v, text: f1(v), tip: f1(v) + ' of ' + r[c.k + '_top_rows'] + ' top-section appearances, ' + c.note };
+    }, 'Share of each outlet\'s top-section appearances about the change of government, by stage', 25);
+  });
+
+  // ---------- whose story ----------
+  dash.draw('whose', (el) => {
+    const s = dash.data('themes');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the headline counts'); return; }
+    const get = (o, t) => s.data.find((r) => r.outlet === o && r.theme === t);
+    const outs = [...new Set(s.data.map((r) => r.outlet))].map((o) => ({ o, n: get(o, 'Netanyahu named'), e: get(o, 'Eisenkot named') }))
+      .sort((a, b) => (a.e.pct - a.n.pct) - (b.e.pct - b.n.pct));
+    el.replaceChildren();
+    const W = el.clientWidth || 700, narrow = W < 520, labW = narrow ? 70 : 132, rowH = 30, m = { t: 8, b: 28, r: 44 }, H = m.t + outs.length * rowH + m.b;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+      .attr('role', 'img').attr('aria-label', 'Share of each outlet\'s headlines naming Netanyahu and naming Eisenkot');
+    const x = d3.scaleLinear().domain([0, 100]).range([labW + 12, W - m.r]);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat((v) => v + '%').tickSize(-(H - m.b - m.t))).call((g) => g.select('.domain').remove());
+    const tip = RGZ.tip(el);
+    outs.forEach((r, i) => {
+      const cy = m.t + i * rowH + rowH / 2;
+      svg.append('text').attr('class', 'lbl').attr('x', 0).attr('y', cy).attr('dy', '0.35em').text(narrow ? SHORT[r.o] || r.o : r.o);
+      svg.append('line').attr('x1', x(r.n.pct)).attr('x2', x(r.e.pct)).attr('y1', cy).attr('y2', cy).style('stroke', 'var(--cds-chart-muted)').attr('stroke-width', 3);
+      svg.append('circle').attr('cx', x(r.n.pct)).attr('cy', cy).attr('r', 6).style('fill', RGZ.R());
+      svg.append('circle').attr('cx', x(r.e.pct)).attr('cy', cy).attr('r', 6).style('fill', RGZ.G());
+      svg.append('text').attr('class', 'val').attr('x', W).attr('y', cy).attr('dy', '0.35em').attr('text-anchor', 'end').text(r.n.headlines);
+      svg.append('rect').attr('x', 0).attr('y', cy - rowH / 2).attr('width', W).attr('height', rowH).style('fill', 'transparent')
+        .on('pointermove', (ev) => { const [px, py] = d3.pointer(ev, el);
+          tip.show([r.o, 'Names Netanyahu: ' + r.n.n + ' of ' + r.n.headlines + ' (' + f1(r.n.pct) + ')', 'Names Eisenkot: ' + r.e.n + ' of ' + r.e.headlines + ' (' + f1(r.e.pct) + ')'], px, py); })
+        .on('pointerleave', () => tip.hide());
+    });
+  });
+
+  // ---------- angles ----------
+  dash.draw('angles', (el) => {
+    const s = dash.data('themes');
+    if (s.status !== 'ok') { RGZ.placeholder(el, s, 'the headline counts'); return; }
+    const skip = new Set(['Netanyahu named', 'Eisenkot named']);
+    const cols = [...new Set(s.data.map((r) => r.theme))].filter((t) => !skip.has(t)).map((t) => ({ name: t }));
+    const by = new Map(s.data.map((r) => [r.outlet + '|' + r.theme, r]));
+    const rows = [...new Set(s.data.map((r) => r.outlet))];
+    grid(el, rows, cols, (o, c) => { const r = by.get(o + '|' + c.name); return r && { shade: r.pct, text: f1(r.pct), tip: r.n + ' of ' + r.headlines + ' headlines on the story' }; },
+      'Share of each outlet\'s headlines on the change of government that mention each theme', 20);
+  });
+
+  // ---------- article list ----------
+  const A = { page: 0, per: 50 };
+  const aRows = () => {
+    const s = dash.data('articles'); if (s.status !== 'ok') return null;
+    const o = document.getElementById('a-outlet').value, tp = document.getElementById('a-top').value, so = document.getElementById('a-sort').value;
+    const ok = (r) => !tp || (tp === 'ts' ? r.top_story > 0 : tp === 'top' ? r.top_appearances > 0 : r.top_appearances === 0);
+    const cmp = so === 'top' ? (a, b) => b.top_appearances - a.top_appearances : (a, b) => (so === 'old' ? 1 : -1) * (a.first_seen < b.first_seen ? -1 : a.first_seen > b.first_seen ? 1 : 0);
+    return s.data.filter((r) => (!o || r.outlet === o) && ok(r)).sort(cmp);
+  };
+  const aRedraw = () => { dash.draw('atable'); dash.draw('acount'); dash.draw('apage'); };
+  ['a-outlet', 'a-top', 'a-sort'].forEach((id) => document.getElementById(id).addEventListener('change', () => { A.page = 0; aRedraw(); }));
+  document.getElementById('a-prev').addEventListener('click', () => { A.page = Math.max(0, A.page - 1); aRedraw(); });
+  document.getElementById('a-next').addEventListener('click', () => { const r = aRows(); if (r && (A.page + 1) * A.per < r.length) { A.page += 1; aRedraw(); } });
+  dash.draw('acount', (el) => { const r = aRows(); el.textContent = r ? r.length + ' headlines' : '—'; });
+  dash.draw('apage', (el) => {
+    const r = aRows(); if (!r) { el.textContent = '—'; return; }
+    const pages = Math.max(1, Math.ceil(r.length / A.per));
+    el.textContent = 'Page ' + (A.page + 1) + ' of ' + pages;
+    document.getElementById('a-prev').disabled = A.page === 0; document.getElementById('a-next').disabled = A.page + 1 >= pages;
+  });
+  dash.draw('atable', (el) => {
+    const r = aRows(); el.replaceChildren(); if (!r) return;
+    for (const x of r.slice(A.page * A.per, (A.page + 1) * A.per)) {
+      const tr = document.createElement('tr');
+      const td = (t, c) => { const d = document.createElement('td'); if (c) d.className = c; d.textContent = t; tr.appendChild(d); return d; };
+      td(x.outlet, 'txt'); td(x.title_start, 'txt'); td(String(x.top_appearances)); td(String(x.top_story)); td(x.first_seen, 'txt rgz-nowrap');
+      const l = td('', 'txt rgz-url');
+      if (x.url) { const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.url.replace(/^https?:\/\/(www\.)?/, ''); l.appendChild(a); }
+      else l.textContent = 'homepage ticker, no link';
+      el.appendChild(tr);
+    }
+  });
+</script>
+</main>
+<script>dash.start('data', ["daily", "outlets", "themes", "articles", "events", "periods"]);</script>
+</body>
+</html>
