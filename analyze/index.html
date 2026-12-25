@@ -41,7 +41,8 @@
   .subj + .subj { border-top: 1px solid var(--color-border-line); margin-top: 20px; padding-top: 18px; }
   .tabs { margin: 28px 0 0; }
   .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .86rem; } th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  th:first-child, td:first-child { text-align: left; } th { font-weight: 600; color: var(--color-fg-muted); }
+  th:first-child, td:first-child, .arts th, .arts td { text-align: left; } .arts td { vertical-align: top; } .arts .t { white-space: normal; min-width: 240px; } .arts td.key { display: table-cell; } .sub { display: block; font-size: .78rem; overflow-wrap: anywhere; }
+  th { font-weight: 600; color: var(--color-fg-muted); }
 </style>
 </head>
 <body>
@@ -192,7 +193,7 @@ async function route() {
     }
     const r = await api('report?id=' + id);
     if (me !== polling) return;
-    show('prog', false); r.parts ? drawBoth(r) : draw(r); saved((await api('reports')).reports);
+    show('prog', false); r.parts ? drawBoth(r) : draw(r, $('rep'), 0); saved((await api('reports')).reports);
   } catch (x) { show('prog'); $('pgTitle').textContent = 'Could not open the report'; $('pgText').textContent = x.message }
 }
 addEventListener('hashchange', route);
@@ -214,7 +215,7 @@ function chart(parent) {
 const legend = () => el('div', { className: 'key' }, ...NS.filter(x => x[0] !== 'neu').map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
 function sec(root, title, text) { const s = el('section', { className: 's' }, el('h2', { textContent: title }), el('p', { className: 'muted', textContent: text })); root.append(s); return s }
 
-function draw(r, root = $('rep')) {
+function draw(r, root, part, id = r.id) {
   const S = r.spec, T = r.totals, st = r.stance; root.replaceChildren(); show('rep');
   const h = el('h1', { textContent: S.label, dir: 'auto' }); h.style.textAlign = 'left';
   const unit = { day: 'day', week: 'week', month: 'month' }[r.unit];
@@ -227,7 +228,7 @@ function draw(r, root = $('rep')) {
     root.append(el('p', { textContent: t }));
   }
   const tiles = el('div', { className: 'tiles' }); root.append(tiles);
-  for (const [v, l] of [[num(T.articles), 'articles on the homepages'], [pct(T.share), 'of all homepage articles'], [pct(T.lead_share), 'of time in the top story slot'],
+  for (const [v, l] of [[num(T.articles), 'articles on the homepages'], [pct(T.share), 'of all homepage articles'], [pct(T.top_share), 'of top-section space'],
     ...(st ? [[sgn(st.net), `net stance (−100 to +100), ±${st.moe.toFixed(1)}`]] : [])])
     tiles.append(el('div', { className: 'tile' }, el('b', { textContent: v }), el('span', { textContent: l })));
 
@@ -255,7 +256,7 @@ function draw(r, root = $('rep')) {
   // bars per outlet
   s = sec(root, 'Attention by outlet', 'How much of each homepage the subject took up.');
   {
-    const opts = [['share', 'All articles', 'of its articles'], ['top_share', 'Top sections', 'of its top-section space'], ['lead_share', 'Top story', 'of time in the top story slot']];
+    const opts = [['share', 'All articles', 'of its articles'], ['top_share', 'Top sections', 'of its top-section space']];
     const bar = el('div', { className: 'row' }), host = el('div'); s.append(bar, host);
     const paint = k => {
       [...bar.children].forEach((b, i) => { b.classList.toggle('on', opts[i][0] === k); b.setAttribute('aria-pressed', opts[i][0] === k) }); host.replaceChildren();
@@ -308,18 +309,20 @@ function draw(r, root = $('rep')) {
 
   // headlines
   if (r.negative.length || r.positive.length) {
-    s = sec(root, 'Most prominent headlines', 'Headlines that spent the longest in the top story slot or top sections, at most three per outlet. Only the first words are shown. The link opens the article.');
+    s = sec(root, 'Most prominent headlines', 'Headlines that spent the longest in the top sections, at most three per outlet. Only the first words are shown. The link opens the article.');
     const two = el('div', { className: 'two' }); s.append(two);
     for (const [k, n] of [['negative', 'Negative'], ['positive', 'Positive']]) two.append(el('div', {}, el('h3', { textContent: n }), el('ul', { className: 'list' },
       ...(r[k].length ? r[k].map(a => { const t = /^https?:/.test(a.url) ? el('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', textContent: a.text, dir: 'auto' }) : el('span', { textContent: a.text, dir: 'auto' });
         t.style.display = 'block'; t.style.textAlign = 'left'; return el('li', {}, t, el('span', { className: 'muted', textContent: `${a.outlet} · ${day(a.d)}` })) }) : [el('li', { className: 'muted', textContent: 'None found.' })]))));
   }
 
+  articles(root, id, part, T.articles);
+
   // table
   s = sec(root, 'All figures by outlet', 'Net stance is the positive share minus the negative share. The margin (±) covers sampling error only.');
-  const cols = ['Outlet', 'Articles', '% of articles', '% of top sections', '% of top story time', 'Headlines', 'Headlines read', 'Negative', 'Neutral', 'Positive', 'Net stance'];
+  const cols = ['Outlet', 'Articles', '% of articles', '% of top sections', 'Headlines', 'Headlines read', 'Negative', 'Neutral', 'Positive', 'Net stance'];
   s.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', { textContent: c, scope: 'col' })))),
-    el('tbody', {}, ...r.outlets.map(o => { const e = o.stance; return el('tr', {}, ...[o.name, num(o.articles), pct(o.share), pct(o.top_share), pct(o.lead_share), num(o.headlines), num(o.coded),
+    el('tbody', {}, ...r.outlets.map(o => { const e = o.stance; return el('tr', {}, ...[o.name, num(o.articles), pct(o.share), pct(o.top_share), num(o.headlines), num(o.coded),
       ...(e ? [pct(e.neg), pct(e.neu), pct(e.pos), `${sgn(e.net)} ±${e.moe.toFixed(1)}`] : ['–', '–', '–', '–'])].map(c => el('td', { textContent: c }))) })))));
 
   // method
@@ -335,10 +338,63 @@ function draw(r, root = $('rep')) {
 
 // ------------------------------------------------------------ comparison of two subjects
 const AB = ['var(--a)', 'var(--b)'];
+// ------------------------------------------------------------ the articles
+const lists = {};      // article lists already fetched, by report and subject
+const when = h => d3.utcFormat('%-d %b %Y, %H:00')(new Date(h * 36e5));
+const span = ([a, b]) => a === b ? when(a) : `${when(a)} to ${Math.floor(a / 24) === Math.floor(b / 24) ? d3.utcFormat('%H:00')(new Date(b * 36e5)) : when(b)}`;
+const long = h => h < 48 ? h + (h === 1 ? ' hour' : ' hours') : (h / 24).toFixed(1).replace('.0', '') + ' days';
+const nice = u => { let t = u.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''); try { t = decodeURI(t) } catch {} return t.length > 64 ? t.slice(0, 63) + '…' : t };
+const STANCE = { '-1': ['Negative', 'neg'], 0: ['Neutral', 'neu'], 1: ['Positive', 'pos'], null: ['Not about the subject'], 9: ['Not read'] };
+function articles(root, id, part, total) {
+  const s = sec(root, 'Articles', 'Every article that names the subject, with when it was on the homepage and in the top sections. Only the first words of each title are shown. The link opens the article.');
+  const host = el('div'), err = el('p', { className: 'err' }), key = id + '-' + part;
+  const go = el('button', { type: 'button', textContent: `Show the ${num(total)} articles` });
+  s.append(go, err, host);
+  go.onclick = async () => {
+    go.disabled = true; go.textContent = 'Loading the articles…'; err.textContent = '';
+    try { const d = lists[key] ||= await api(`articles?id=${id}&part=${part}`); go.remove(); table(d) }
+    catch (x) { err.textContent = x.message; go.disabled = false; go.textContent = 'Try again' }
+  };
+  if (lists[key]) go.click();
+  function table({ outlets, rows }) {
+    const PAGE = 50, select = (label, opts) => { const e = el('select', { className: 'dash-select' }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t }))); e.onchange = () => paint(PAGE); return [e, el('label', { className: 'f' }, label, e)] };
+    const [out, outBox] = select('Outlet', [['', 'All outlets'], ...outlets.map((n, i) => [i, n])]);
+    const [st, stBox] = select('Stance', [['', 'Any'], ...[-1, 0, 1, null, 9].filter(k => rows.some(r => r[5] === k)).map(k => [String(k), STANCE[k][0]])]);
+    const [place, placeBox] = select('Placement', [['', 'Anywhere on the homepage'], ['top', 'Top sections only']]);
+    const orders = { new: ['Newest first', r => -r[3][0]], old: ['Oldest first', r => r[3][0]], site: ['Longest on the homepage', r => -r[3][2]], top: ['Longest in the top sections', r => r[4] ? -r[4][2] : 1] };
+    const [order, orderBox] = select('Order', Object.entries(orders).map(([k, v]) => [k, v[0]]));
+    const count = el('p', { className: 'muted' }), body = el('tbody'), more = el('button', { type: 'button', textContent: 'Show more' });
+    count.style.margin = '12px 0 4px'; more.style.marginTop = '12px'; count.setAttribute('aria-live', 'polite');
+    const time = t => t ? el('td', {}, t[2] ? long(t[2]) : 'Seen once', el('span', { className: 'muted sub', textContent: span(t) })) : el('td', { className: 'muted', textContent: '–' });
+    const row = r => {
+      const [o, text, url, site, top, k] = r, ok = /^https?:/.test(url), [label, color] = STANCE[k], dot = el('i');
+      if (color) dot.style.background = `var(--${color})`;
+      const title = el('bdi', { textContent: text });
+      return el('tr', {}, el('td', { className: 't' }, ok ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title, el('span', { className: 'muted sub' }, el('bdi', { textContent: nice(url), dir: 'ltr' }))) : title),
+        el('td', { textContent: outlets[o] }), time(site), time(top), el('td', { className: 'key' }, el('span', {}, ...(color ? [dot] : []), label)));
+    };
+    let D = [];
+    const paint = n => {
+      if (n === PAGE) {
+        const f = orders[order.value][1];
+        D = rows.filter(r => (!out.value || r[0] === +out.value) && (!st.value || String(r[5]) === st.value) && (!place.value || r[4])).sort((a, b) => f(a) - f(b));
+        body.replaceChildren();
+      }
+      body.append(...D.slice(n - PAGE, n).map(row));
+      count.textContent = D.length ? `Showing ${num(Math.min(n, D.length))} of ${num(D.length)} articles` : 'No articles match these filters.';
+      more.hidden = n >= D.length; more.onclick = () => paint(n + PAGE);
+    };
+    host.replaceChildren(el('div', { className: 'row' }, outBox, stBox, placeBox, orderBox), count,
+      el('div', { className: 'scroll' }, el('table', { className: 'arts' }, el('thead', {}, el('tr', {}, ...['Article', 'Outlet', 'On the homepage', 'In the top sections', 'Stance'].map(c => el('th', { textContent: c, scope: 'col' })))), body)), more,
+      Object.assign(el('p', { className: 'muted', textContent: 'Times are Israel time, from checks made about once an hour. Only the report\'s dates are covered. Breaks longer than 6 hours are not counted in the length of time. "Top sections" means the top story and the main articles around it.' }), { style: 'margin-top:12px' }));
+    paint(PAGE);
+  }
+}
+
 function drawBoth(r) {
   const root = $('rep'), names = r.parts.map(p => p.spec.label), host = el('div'), tabs = el('div', { className: 'row tabs' });
   show('rep'); root.replaceChildren(tabs, host);
-  const views = [['Comparison', () => drawCompare(r, host)], ...r.parts.map((p, i) => [iso(names[i]), () => draw(p, host)])];
+  const views = [['Comparison', () => drawCompare(r, host)], ...r.parts.map((p, i) => [iso(names[i]), () => draw(p, host, i, r.id)])];
   const open = k => { [...tabs.children].forEach((b, i) => { b.classList.toggle('on', i === k); b.setAttribute('aria-pressed', i === k) }); host.replaceChildren(); views[k][1]() };
   views.forEach(([n], k) => tabs.append(el('button', { type: 'button', textContent: n, onclick: () => open(k) })));
   open(0); tabs.scrollIntoView({ block: 'start' });
@@ -374,7 +430,7 @@ function drawCompare(r, root) {
     t += Math.abs(d) > Math.max(moe, 1) ? ` Headlines were more favorable to ${iso(N[better])}: net stance ${sgn(st[better].net)}, against ${sgn(st[1 - better].net)} for ${iso(N[1 - better])}.` : ' Their headlines were about equally favorable.';
   }
   root.append(el('p', { textContent: t + ` ${num(r.both)} articles named both.` }));
-  const facts = [['Articles', i => num(T[i].articles)], ['Share of all homepage articles', i => pct(T[i].share)], ['Share of top sections', i => pct(T[i].top_share)], ['Share of time in the top story slot', i => pct(T[i].lead_share)],
+  const facts = [['Articles', i => num(T[i].articles)], ['Share of all homepage articles', i => pct(T[i].share)], ['Share of top sections', i => pct(T[i].top_share)],
     ...(st[0] && st[1] ? [['Negative headlines', i => pct(st[i].neg)], ['Neutral headlines', i => pct(st[i].neu)], ['Positive headlines', i => pct(st[i].pos)], ['Net stance (−100 to +100)', i => `${sgn(st[i].net)} ±${st[i].moe.toFixed(1)}`]] : [])];
   root.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: '' }), ...N.map(n => el('th', { textContent: iso(n), scope: 'col' })))),
     el('tbody', {}, ...facts.map(([n, f]) => el('tr', {}, el('td', { textContent: n }), el('td', { textContent: f(0) }), el('td', { textContent: f(1) })))))));
@@ -387,7 +443,7 @@ function drawCompare(r, root) {
   const O = P[0].outlets.map(o => ({ name: o.name, id: o.id, v: [o, P[1].outlets.find(q => q.id === o.id)] })).filter(o => o.v[1]);
   s = sec(root, 'Attention by outlet', 'How much of each homepage each subject took up.');
   {
-    const opts = [['share', 'All articles', 'of its articles'], ['top_share', 'Top sections', 'of its top-section space'], ['lead_share', 'Top story', 'of time in the top story slot']], bar = el('div', { className: 'row' }), host = el('div'); s.append(bar, key(), host);
+    const opts = [['share', 'All articles', 'of its articles'], ['top_share', 'Top sections', 'of its top-section space']], bar = el('div', { className: 'row' }), host = el('div'); s.append(bar, key(), host);
     const paint = k => {
       [...bar.children].forEach((b, i) => { b.classList.toggle('on', opts[i][0] === k); b.setAttribute('aria-pressed', opts[i][0] === k) }); host.replaceChildren();
       const D = [...O].sort((a, b) => b.v[0][k] + b.v[1][k] - a.v[0][k] - a.v[1][k]), { svg, w, hover } = chart(host), rh = 40, L = 140, x = d3.scaleLinear([0, d3.max(D, d => Math.max(d.v[0][k], d.v[1][k])) || 1], [L, w - 56]);
@@ -435,7 +491,7 @@ function drawCompare(r, root) {
   }
 
   s = sec(root, 'All figures by outlet', `For each outlet: ${iso(N[0])} first, then ${iso(N[1])}.`);
-  const cols = [['Articles', v => num(v.articles)], ['% of articles', v => pct(v.share)], ['% of top story time', v => pct(v.lead_share)], ['Negative', v => v.stance ? pct(v.stance.neg) : '–'], ['Positive', v => v.stance ? pct(v.stance.pos) : '–'], ['Net stance', v => v.stance ? `${sgn(v.stance.net)} ±${v.stance.moe.toFixed(1)}` : '–']];
+  const cols = [['Articles', v => num(v.articles)], ['% of articles', v => pct(v.share)], ['% of top sections', v => pct(v.top_share)], ['Negative', v => v.stance ? pct(v.stance.neg) : '–'], ['Positive', v => v.stance ? pct(v.stance.pos) : '–'], ['Net stance', v => v.stance ? `${sgn(v.stance.net)} ±${v.stance.moe.toFixed(1)}` : '–']];
   s.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Outlet', scope: 'col' }), ...cols.map(c => el('th', { textContent: c[0], colSpan: 2, scope: 'colgroup' })))),
     el('tbody', {}, ...O.map(o => el('tr', {}, el('td', { textContent: o.name }), ...cols.flatMap(c => o.v.map(v => el('td', { textContent: c[1](v) })))))))));
   s = sec(root, 'How this was made', '');
