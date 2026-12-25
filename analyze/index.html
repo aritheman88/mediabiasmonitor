@@ -57,6 +57,8 @@
   <p id="gateErr" class="err" role="alert"></p>
 </form>
 
+<p id="wait" class="muted" role="status" hidden>Opening… The first visit after a quiet spell can take up to 20 seconds.</p>
+
 <div id="app" hidden>
   <h1>Analyze a subject</h1>
   <p>Type a person, organization or topic in Hebrew or English. You get how much Israeli news homepages covered it and how their headlines portray it.</p>
@@ -115,7 +117,8 @@ async function api(path, data) {
 }
 
 async function enter() {
-  const list = await api('reports');
+  show('wait');
+  const list = await api('reports').finally(() => show('wait', false));
   store.set(pw); show('gate', false); show('app');
   if (!$('end').value) {
     const last = new Date(list.last || Date.now() - 864e5), iso = d => d.toISOString().slice(0, 10);
@@ -178,6 +181,7 @@ async function route() {
   const id = location.hash.slice(1), me = ++polling;
   show('rep', false); show('prog', false);
   if (!id) return;
+  show('prog'); $('pgTitle').textContent = 'Opening the report…'; $('pgText').textContent = ''; $('pgBar').style.width = 0;
   try {
     for (let miss = 0; me === polling;) {
       let j;
@@ -214,6 +218,19 @@ function chart(parent) {
 }
 const legend = () => el('div', { className: 'key' }, ...NS.filter(x => x[0] !== 'neu').map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
 function sec(root, title, text) { const s = el('section', { className: 's' }, el('h2', { textContent: title }), el('p', { className: 'muted', textContent: text })); root.append(s); return s }
+
+// "Minimum headlines" menu. Until the reader picks a value, it is the highest one (from `start` down) that keeps at least half of the rows.
+function minimum(start, onchange) {
+  let touched = false;
+  const e = el('select', { className: 'dash-select' }, ...[30, 20, 10, 5, 3, 2, 1].map(v => el('option', { value: v, textContent: v }))); e.style.width = 'fit-content';
+  e.onchange = () => { touched = true; onchange() };
+  return { box: el('label', { className: 'f' }, 'Minimum headlines', e), get: ns => {
+    if (!touched) e.value = [...e.options].map(o => +o.value).find(v => v <= start && ns.filter(n => n >= v).length >= ns.length / 2) || 1;
+    return +e.value } };
+}
+const few = (what, least, hidden) => (hidden ? `${num(hidden)} ${what}${hidden === 1 ? '' : 's'} with fewer than ${least} headlines read ${hidden === 1 ? 'is' : 'are'} hidden. ` : '')
+  + (least < 10 ? 'A figure that rests on a few headlines can swing a lot by chance.' : '');
+const count = (name, n) => n < 10 ? `${name} (${n})` : name;      // small samples show their size
 
 function draw(r, root, part, id = r.id) {
   const S = r.spec, T = r.totals, st = r.stance; root.replaceChildren(); show('rep');
@@ -285,26 +302,31 @@ function draw(r, root, part, id = r.id) {
     svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)');
     g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [...NS.map(([k, n]) => `${n}: ${pct(d.e[k])}`), `Net stance ${sgn(d.e.net)} ±${d.e.moe.toFixed(1)}`, `${num(d.e.n)} headlines read`])).on('pointerleave', ev => hover(ev));
   };
-  if (rated.length) {
+  const withStance = r.outlets.filter(o => o.stance).sort((a, b) => a.stance.net - b.stance.net);
+  if (withStance.length) {
     s = sec(root, 'Stance by outlet', 'Share of headlines about the subject that portray it negatively (left) or positively (right). The rest are neutral. Outlets are ordered from most critical to most favorable.');
-    s.append(legend()); diverging(s, rated.map(o => ({ name: o.name, e: o.stance })), 'Stance by outlet');
+    const host = el('div'), note = el('p', { className: 'muted' }), key = legend(), paint = () => {
+      const least = min.get(withStance.map(o => o.stance.n)), D = withStance.filter(o => o.stance.n >= least); host.replaceChildren();
+      if (D.length) diverging(host, D.map(o => ({ name: count(o.name, o.stance.n), e: o.stance })), 'Stance by outlet');
+      note.textContent = few('outlet', least, withStance.length - D.length);
+    }, min = minimum(30, paint);
+    key.style.marginTop = '10px'; note.style.marginTop = '8px'; s.append(min.box, key, host, note); paint();
   }
-  if (r.stance_time.length > 1) {
+  if (r.stance_time.length) {
     s = sec(root, 'Stance over time', 'The same shares, by when the headline first appeared. The scale stays the same for every outlet.');
     const by = r.stance_time_by || {}, names = r.outlets.filter(o => (by[o.id] || []).length).sort((a, b) => a.name.localeCompare(b.name));
-    const all = [r.stance_time, ...names.map(o => by[o.id])].flat(), max = { neg: d3.max(all, d => d.neg), pos: d3.max(all, d => d.pos) };
     const pick = el('select', { className: 'dash-select' }, el('option', { value: '', textContent: 'All outlets' }), ...names.map(o => el('option', { value: o.id, textContent: o.name })));
-    const note = el('p', { className: 'muted' }), host = el('div');
-    note.style.marginTop = '8px'; pick.style.width = 'fit-content';
-    if (names.length > 1) s.append(el('label', { className: 'f' }, 'Outlet', pick));
-    const key = legend(); key.style.marginTop = '10px'; s.append(key, host, note);
+    const note = el('p', { className: 'muted' }), host = el('div'), monthly = r.stance_time[0].d.length === 7;
     const paint = () => {
-      const D = pick.value ? by[pick.value] : r.stance_time, fewest = pick.value ? 10 : 20, unit = r.stance_time[0].d.length === 7 ? 'Months' : 'Weeks';
+      const rows = pick.value ? by[pick.value] : r.stance_time, least = min.get(rows.map(d => d.n)), D = rows.filter(d => d.n >= least);
+      const all = [r.stance_time, ...names.map(o => by[o.id])].flat().filter(d => d.n >= least), max = { neg: d3.max(all, d => d.neg), pos: d3.max(all, d => d.pos) };
       host.replaceChildren();
-      diverging(host, D.map(d => ({ name: d.d.length === 7 ? d3.utcFormat('%B %Y')(new Date(d.d)) : 'Week of ' + d3.utcFormat('%-d %b')(new Date(d.d)), e: d })), 'Stance over time, ' + pick.selectedOptions[0].textContent, max);
-      note.textContent = `${unit} with fewer than ${fewest} headlines read are left out.` + (pick.value ? ' One outlet has far fewer headlines than all of them together, so small changes may be chance. Point at a row to see the margin.' : '');
-    };
-    pick.onchange = paint; paint();
+      if (D.length) diverging(host, D.map(d => ({ name: count(monthly ? d3.utcFormat('%B %Y')(new Date(d.d)) : 'Week of ' + d3.utcFormat('%-d %b')(new Date(d.d)), d.n), e: d })), 'Stance over time, ' + pick.selectedOptions[0].textContent, max);
+      note.textContent = few(monthly ? 'month' : 'week', least, rows.length - D.length) + (D.length ? ' Point at a row to see how many headlines it rests on.' : ' Choose a lower minimum to see them.');
+    }, min = minimum(10, paint), bar = el('div', { className: 'row' }), key = legend();
+    note.style.marginTop = '8px'; pick.style.width = 'fit-content'; key.style.marginTop = '10px';
+    if (names.length > 1) bar.append(el('label', { className: 'f' }, 'Outlet', pick));
+    bar.append(min.box); s.append(bar, key, host, note); pick.onchange = paint; paint();
   }
 
   // headlines
@@ -459,34 +481,41 @@ function drawCompare(r, root) {
     opts.forEach(o => bar.append(el('button', { className: 'small', type: 'button', textContent: o[1], onclick: () => paint(o[0]) }))); paint('share');
   }
 
-  const both = O.filter(o => o.v.every(v => v.stance && v.stance.n >= 20)).sort((a, b) => (b.v[0].stance.net - b.v[1].stance.net) - (a.v[0].stance.net - a.v[1].stance.net));
-  if (both.length) {
-    s = sec(root, 'Net stance by outlet', 'Positive share minus negative share of the headlines about each subject. Further left is more critical.' + (both.length < O.length ? ' Outlets with fewer than 20 headlines read on either subject are left out.' : ''));
-    const { svg, w, hover } = (s.append(key()), chart(s)), rh = 28, L = 140, top = 22, H = top + both.length * rh, nets = both.flatMap(o => o.v.map(v => v.stance.net));
-    s.children[1].after(el('p', { className: 'muted', textContent: `Outlets at the top favor ${iso(N[0])} most, relative to ${iso(N[1])}. Those at the bottom favor ${iso(N[1])} most.` }));
+  const rated = O.filter(o => o.v.every(v => v.stance)).map(o => ({ ...o, n: Math.min(...o.v.map(v => v.stance.n)) })).sort((a, b) => (b.v[0].stance.net - b.v[1].stance.net) - (a.v[0].stance.net - a.v[1].stance.net));
+  if (rated.length) {
+    s = sec(root, 'Net stance by outlet', 'Positive share minus negative share of the headlines about each subject. Further left is more critical.');
+    const host = el('div'), note = el('p', { className: 'muted' }), paint = () => {
+    const least = min.get(rated.map(o => o.n)), both = rated.filter(o => o.n >= least); host.replaceChildren();
+    note.textContent = few('outlet', least, rated.length - both.length).replace('headlines read', 'headlines read on either subject');
+    if (!both.length) return;
+    const { svg, w, hover } = chart(host), rh = 28, L = 140, top = 22, H = top + both.length * rh, nets = both.flatMap(o => o.v.map(v => v.stance.net));
     const x = d3.scaleLinear([Math.min(0, d3.min(nets)), Math.max(0, d3.max(nets))], [L + 14, w - 20]).nice();
     svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', 'Net stance by outlet for both subjects');
     svg.append('g').attr('class', 'grid').attr('transform', `translate(0,${top})`).call(d3.axisTop(x).ticks(7).tickSize(-(H - top)).tickFormat(sgn));
     svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', top).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1.5);
     const g = svg.append('g').selectAll('g').data(both).join('g').attr('transform', (d, i) => `translate(0,${top + i * rh})`);
-    g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+    g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => count(d.name, d.n));
     g.append('line').attr('x1', d => x(d.v[0].stance.net)).attr('x2', d => x(d.v[1].stance.net)).attr('y1', rh / 2).attr('y2', rh / 2).attr('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 2);
     for (const i of [0, 1]) g.append('circle').attr('cx', d => x(d.v[i].stance.net)).attr('cy', rh / 2).attr('r', 6).attr('fill', AB[i]).attr('stroke', 'var(--color-bg)').attr('stroke-width', 2);
     g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, N.map((n, i) => { const e = d.v[i].stance; return `${iso(n)}: ${sgn(e.net)} ±${e.moe.toFixed(1)} (${pct(e.neg)} negative, ${pct(e.pos)} positive, ${num(e.n)} read)` }))).on('pointerleave', ev => hover(ev));
+    }, min = minimum(20, paint);
+    s.children[1].after(el('p', { className: 'muted', textContent: `Outlets at the top favor ${iso(N[0])} most, relative to ${iso(N[1])}. Those at the bottom favor ${iso(N[1])} most.` }));
+    note.style.marginTop = '8px'; s.append(min.box, key(), host, note); paint();
   }
 
-  const by = P.map(p => p.stance_time_by), can = O.filter(o => by.every(b => (b[o.id] || []).length > 1)).sort((a, b) => a.name.localeCompare(b.name));
-  if (P.every(p => p.stance_time.length > 1)) {
+  const by = P.map(p => p.stance_time_by), can = O.filter(o => by.every(b => (b[o.id] || []).length)).sort((a, b) => a.name.localeCompare(b.name));
+  if (P.every(p => p.stance_time.length)) {
     const monthly = P[0].stance_time[0].d.length === 7;
     s = sec(root, 'Net stance over time', 'Positive share minus negative share, by when the headline first appeared.');
     const pick = el('select', { className: 'dash-select' }, el('option', { value: '', textContent: 'All outlets' }), ...can.map(o => el('option', { value: o.id, textContent: o.name }))), host = el('div'), note = el('p', { className: 'muted' });
-    pick.style.width = 'fit-content'; if (can.length) s.append(el('label', { className: 'f' }, 'Outlet', pick)); s.append(key(), host, note);
     const paint = () => {
+      const rows = P.map((p, i) => pick.value ? by[i][pick.value] : p.stance_time), least = min.get(rows.flat().map(d => d.n)), D = rows.map(x => x.filter(d => d.n >= least));
       host.replaceChildren();
-      lines(host, P.map((p, i) => ({ name: N[i], color: AB[i], D: (pick.value ? by[i][pick.value] : p.stance_time).map(d => ({ x: new Date(d.d), y: d.net, text: `${sgn(d.net)} ±${d.moe.toFixed(1)}, ${num(d.n)} headlines read` })) })),
+      if (D.flat().length) lines(host, P.map((p, i) => ({ name: N[i], color: AB[i], D: D[i].map(d => ({ x: new Date(d.d), y: d.net, text: `${sgn(d.net)} ±${d.moe.toFixed(1)}, ${num(d.n)} headlines read` })) })),
         { fmt: sgn, title: 'Net stance over time', months: true, gap: (monthly ? 31 : 7) * 864e5 * 1.6, tip: d => monthly ? d3.utcFormat('%B %Y')(d) : 'Week of ' + day(d) });
-      note.textContent = `${monthly ? 'Months' : 'Weeks'} with fewer than ${pick.value ? 10 : 20} headlines read are left out.` + (pick.value ? ' Single-outlet points rest on few headlines, so small changes may be chance.' : '');
-    };
+      note.textContent = few('point', least, rows.flat().length - D.flat().length) + (D.flat().length ? '' : ' Choose a lower minimum to see them.');
+    }, min = minimum(10, paint), bar = el('div', { className: 'row' });
+    pick.style.width = 'fit-content'; if (can.length) bar.append(el('label', { className: 'f' }, 'Outlet', pick)); bar.append(min.box); s.append(bar, key(), host, note);
     pick.onchange = paint; paint();
   }
 
