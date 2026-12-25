@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Analyze · Media Bias Monitor</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/d3.v7.9.0.min.js"></script>
+<style>
+  :root { --neg: #dc3c3d; --neu: #d9d8d2; --pos: #257de0; --line: #257de0; }
+  @media (prefers-color-scheme: dark) { :root { --neg: #e25a5a; --neu: #4a4a48; --pos: #338ced; --line: #338ced; } }
+  h1 { font-family: var(--font-serif); font-weight: 400; font-size: 2.2rem; margin: 0 0 8px; text-wrap: balance; }
+  h2 { font-size: 1.25rem; margin: 0 0 4px; } h3 { font-size: 1rem; margin: 0 0 8px; }
+  p { line-height: 1.5; max-width: 72ch; margin: 0 0 10px; }
+  .muted { color: var(--color-fg-muted); font-size: .86rem; } .err { color: var(--neg); }
+  .panel { border: 1px solid var(--color-border-line); border-radius: 8px; background: var(--color-panel); padding: 18px; margin: 20px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: .82rem; color: var(--color-fg-muted); }
+  label.c { display: flex; gap: 6px; align-items: center; font-size: .9rem; margin-top: 12px; width: fit-content; }
+  input[type=text], input[type=password], input[type=date], textarea { font: inherit; font-size: 1rem; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); box-sizing: border-box; }
+  textarea { width: 100%; min-height: 64px; font-size: .92rem; }
+  .grow { flex: 1 1 260px; }
+  button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); cursor: pointer; }
+  button.main { background: #1b64be; border-color: #1b64be; color: #fff; } button:disabled { opacity: .5; cursor: default; }
+  button.small { padding: 4px 10px; font-size: .82rem; } button.on { border-color: var(--color-fg); font-weight: 600; }
+  .bar { height: 6px; border-radius: 3px; background: var(--neu); overflow: hidden; margin: 10px 0; } .bar i { display: block; height: 100%; width: 0; background: var(--line); transition: width .5s; }
+  .list { list-style: none; margin: 0; padding: 0; } .list li { padding: 8px 0; border-top: 1px solid var(--color-border-line); } .list li:first-child { border: 0; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 20px 0; }
+  .tile { border: 1px solid var(--color-border-line); border-radius: 8px; padding: 14px; background: var(--color-panel); }
+  .tile b { display: block; font-size: 1.7rem; font-weight: 600; } .tile span { font-size: .84rem; color: var(--color-fg-muted); }
+  section.s { margin: 40px 0; }
+  .chart { position: relative; margin-top: 10px; } .chart svg { display: block; width: 100%; }
+  .chart text { fill: var(--color-fg-muted); font-size: 12px; font-family: var(--font-sans); } .chart text.k { fill: var(--color-fg); }
+  .grid line { stroke: var(--cds-chart-grid); } .grid .domain, .ax .domain { stroke: none; } .ax line { stroke: var(--cds-chart-axis); }
+  .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover);
+    border-radius: 6px; padding: 8px 10px; font-size: .82rem; max-width: 260px; z-index: 5; display: none; line-height: 1.45; }
+  .key { display: flex; gap: 14px; font-size: .84rem; color: var(--color-fg-muted); flex-wrap: wrap; } .key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+  .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .86rem; } th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; } th { font-weight: 600; color: var(--color-fg-muted); }
+</style>
+</head>
+<body>
+<nav class="site-nav"><a class="brand" href="/">Media Bias Monitor</a><span class="muted">Private preview</span></nav>
+<main class="site-main">
+
+<form id="gate" class="panel" hidden>
+  <h1>Analyze a subject</h1>
+  <p>This page is private for now.</p>
+  <div class="row"><label class="f">Password<input type="password" id="pw" autocomplete="current-password" required></label>
+  <button class="main">Enter</button></div>
+  <p id="gateErr" class="err" role="alert"></p>
+</form>
+
+<div id="app" hidden>
+  <h1>Analyze a subject</h1>
+  <p>Type a person, organization or topic in Hebrew or English. You get how much Israeli news homepages covered it and how their headlines portray it.</p>
+  <form id="ask" class="panel">
+    <div class="row">
+      <label class="f grow">Subject<input type="text" id="term" dir="auto" maxlength="100" required></label>
+      <label class="f">From<input type="date" id="start" required></label>
+      <label class="f">To<input type="date" id="end" required></label>
+      <button class="main" id="go">Find headlines</button>
+    </div>
+    <label class="c"><input type="checkbox" id="intl"> Also include international outlets (BBC, New York Times and others)</label>
+    <p id="askErr" class="err" role="alert"></p>
+  </form>
+
+  <div id="check" class="panel" hidden>
+    <h2 id="ckTitle"></h2>
+    <p id="ckCount"></p>
+    <p id="ckNote" class="muted"></p>
+    <div class="two">
+      <label class="f">Words to look for, separated by commas<textarea id="al" dir="auto"></textarea></label>
+      <label class="f">Phrases to ignore (a different subject)<textarea id="ex" dir="auto"></textarea></label>
+    </div>
+    <p class="muted" style="margin-top:10px">Examples of what matched:</p>
+    <ul id="ckEx" class="list muted"></ul>
+    <div class="row" style="margin-top:14px"><button class="main" id="run">Run the analysis</button><button id="again">Update the count</button>
+    <span class="muted" id="ckCost"></span></div>
+    <p id="ckErr" class="err" role="alert"></p>
+  </div>
+
+  <div id="prog" class="panel" hidden aria-live="polite">
+    <h2 id="pgTitle"></h2><div class="bar"><i id="pgBar"></i></div><p id="pgText" class="muted"></p>
+  </div>
+
+  <article id="rep" hidden></article>
+
+  <section class="s"><h2>Saved reports</h2><ul id="saved" class="list"></ul></section>
+</div>
+</main>
+<footer class="site-foot"><span>An independent project by Ariel Paz-Sawicki</span></footer>
+
+<script>
+const API = 'https://mbm-analyze.azurewebsites.net/api/';
+const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hidden = !on;
+const store = { get: () => { try { return localStorage.getItem('mbm-pw') || '' } catch { return '' } }, set: v => { try { localStorage.setItem('mbm-pw', v) } catch {} } };
+let pw = store.get(), found = null, polling = 0;
+const num = d3.format(','), pct = v => (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + '%';
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(0);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e };
+const day = d => d3.utcFormat('%-d %b %Y')(new Date(d));
+
+async function api(path, data) {
+  let r;
+  try {
+    r = await fetch(API + path, { method: data ? 'POST' : 'GET', body: data && JSON.stringify(data),
+      headers: { 'X-Access-Password': pw, ...(data ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch { throw new Error('The server did not answer. Check your connection and try again.') }
+  const j = await r.json().catch(() => ({ error: 'The server gave an unreadable answer. Try again.' }));
+  if (r.status === 401) { store.set(''); show('app', false); show('gate'); }
+  if (!r.ok) throw new Error(j.error || 'Something went wrong. Try again.');
+  return j;
+}
+
+async function enter() {
+  const list = await api('reports');
+  store.set(pw); show('gate', false); show('app');
+  if (!$('end').value) {
+    const last = new Date(list.last || Date.now() - 864e5), iso = d => d.toISOString().slice(0, 10);
+    $('end').value = iso(last); $('start').value = iso(d3.utcDay.offset(d3.utcYear.offset(last, -1), 1));
+    for (const i of ['start', 'end']) { $(i).min = list.first; $(i).max = iso(last) }
+  }
+  saved(list.reports);
+  return list;
+}
+function saved(list) {
+  $('saved').replaceChildren(...(list.length ? list.map(r => el('li', {},
+    el('a', { href: '#' + r.id, textContent: r.label, dir: 'auto' }), ' ',
+    el('span', { className: 'muted', textContent: `${r.label_en && r.label_en !== r.label ? r.label_en + ' · ' : ''}${day(r.start)} to ${day(r.end)}${r.intl ? ' · with international outlets' : ''}` })))
+    : [el('li', { className: 'muted', textContent: 'No reports yet.' })]));
+}
+$('gate').onsubmit = async e => { e.preventDefault(); pw = $('pw').value; $('gateErr').textContent = '';
+  try { await enter(); route() } catch (x) { $('gateErr').textContent = x.message } };
+
+const split = s => s.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+async function find(edited) {
+  const b = { term: $('term').value, start: $('start').value, end: $('end').value, intl: $('intl').checked };
+  if (edited) Object.assign(b, { aliases: split($('al').value), excludes: split($('ex').value) });
+  const btns = [$('go'), $('again'), $('run')]; btns.forEach(x => x.disabled = true); $('go').textContent = 'Searching…';
+  $('askErr').textContent = $('ckErr').textContent = '';
+  try {
+    const r = await api('preview', b);
+    found = { ...(edited ? found : r), aliases: r.aliases, excludes: r.excludes, term: b.term, start: b.start, end: b.end, intl: b.intl };
+    $('ckTitle').textContent = found.label + (found.label_en && found.label_en !== found.label ? ` (${found.label_en})` : '');
+    $('ckCount').textContent = r.match.articles ? `${num(r.match.headlines)} headlines on ${num(r.match.articles)} articles in ${r.match.outlets} outlets.` : 'No headlines match these words in this period.';
+    $('ckNote').textContent = found.note || ''; $('al').value = r.aliases.join(', '); $('ex').value = r.excludes.join(', ');
+    $('ckEx').replaceChildren(...r.match.samples.map(t => el('li', { textContent: t, dir: 'auto' })));
+    $('ckCost').textContent = `Uses up to $${r.budget} of model credit and takes a few minutes.`;
+    show('check'); $('run').disabled = !r.match.articles;
+  } catch (x) { $(edited ? 'ckErr' : 'askErr').textContent = x.message; $('run').disabled = !found }
+  $('go').disabled = $('again').disabled = false; $('go').textContent = 'Find headlines';
+}
+$('ask').onsubmit = e => { e.preventDefault(); show('rep', false); find(false) };
+$('again').onclick = () => find(true);
+$('run').onclick = async () => {
+  $('run').disabled = true; $('ckErr').textContent = '';
+  try { const { id } = await api('run', { ...found, aliases: split($('al').value), excludes: split($('ex').value) }); show('check', false); location.hash = id }
+  catch (x) { $('ckErr').textContent = x.message; $('run').disabled = false }
+};
+
+async function route() {
+  const id = location.hash.slice(1), me = ++polling;
+  show('rep', false); show('prog', false);
+  if (!id) return;
+  try {
+    for (let miss = 0; me === polling;) {
+      let j;
+      try { j = await api('status?id=' + id); miss = 0 } catch (x) { if (++miss > 4 || /No such/.test(x.message)) throw x; await new Promise(r => setTimeout(r, 4000)); continue }
+      if (me !== polling) return;
+      if (j.state === 'done') break;
+      show('prog'); $('pgTitle').textContent = j.label; $('pgTitle').dir = 'auto';
+      if (j.state === 'failed') { $('pgText').textContent = j.error; $('pgBar').style.width = 0; return }
+      const f = j.coded ? Math.max(j.coded / j.total, (j.spent || 0) / 2) : 0;
+      $('pgBar').style.width = (5 + 90 * Math.min(1, f)) + '%';
+      $('pgText').textContent = (j.stage || 'Starting') + '…' + (j.coded ? ` ${num(j.coded)} read so far.` : '') + ' You can close this page. The report will be saved below.';
+      await new Promise(r => setTimeout(r, 3000));
+    }
+    const r = await api('report?id=' + id);
+    if (me !== polling) return;
+    show('prog', false); draw(r); saved((await api('reports')).reports);
+  } catch (x) { show('prog'); $('pgTitle').textContent = 'Could not open the report'; $('pgText').textContent = x.message }
+}
+addEventListener('hashchange', route);
+
+// ------------------------------------------------------------ report
+const NS = [['neg', 'Negative'], ['neu', 'Neutral'], ['pos', 'Positive']];
+function chart(parent) {
+  const box = el('div', { className: 'chart' }), tip = el('div', { className: 'tip' }); box.append(tip); parent.append(box);
+  const w = Math.max(320, box.clientWidth || 700);
+  const svg = d3.select(box).insert('svg', '.tip');
+  const hover = (ev, title, lines) => {
+    if (!title) return tip.style.display = 'none';
+    tip.replaceChildren(el('b', { textContent: title }), ...lines.map(l => el('div', { textContent: l })));
+    tip.style.display = 'block'; const [x, y] = d3.pointer(ev, box);
+    tip.style.left = Math.max(0, Math.min(x + 14, w - tip.offsetWidth - 4)) + 'px'; tip.style.top = (y + 14) + 'px';
+  };
+  return { svg, w, hover };
+}
+const legend = () => el('div', { className: 'key' }, ...NS.map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
+function sec(root, title, text) { const s = el('section', { className: 's' }, el('h2', { textContent: title }), el('p', { className: 'muted', textContent: text })); root.append(s); return s }
+
+function draw(r) {
+  const root = $('rep'), S = r.spec, T = r.totals, st = r.stance; root.replaceChildren(); show('rep');
+  const h = el('h1', { textContent: S.label, dir: 'auto' }); h.style.textAlign = 'left';
+  const unit = { day: 'day', week: 'week', month: 'month' }[r.unit];
+  root.append(h, el('p', { className: 'muted', textContent: `${S.label_en && S.label_en !== S.label ? S.label_en + ' · ' : ''}${day(S.start)} to ${day(S.end)} · ${T.outlets} ${S.intl ? 'Israeli and international' : 'Israeli'} news homepages` }));
+
+  const rated = r.outlets.filter(o => o.stance && o.stance.n >= 30).sort((a, b) => a.stance.net - b.stance.net);
+  if (st) {
+    let t = `${pct(st.neg)} of the headlines about this subject portray it negatively, ${pct(st.pos)} positively, and the rest are neutral.`;
+    if (rated.length > 1) t += ` The most critical outlet is ${rated[0].name} and the most favorable is ${rated.at(-1).name}.`;
+    root.append(el('p', { textContent: t }));
+  }
+  const tiles = el('div', { className: 'tiles' }); root.append(tiles);
+  for (const [v, l] of [[num(T.articles), 'articles on the homepages'], [pct(T.share), 'of all homepage articles'], [pct(T.lead_share), 'of time in the top story slot'],
+    ...(st ? [[sgn(st.net), `net stance (−100 to +100), ±${Math.max(st.moe, .5).toFixed(1)}`]] : [])])
+    tiles.append(el('div', { className: 'tile' }, el('b', { textContent: v }), el('span', { textContent: l })));
+
+  // timeline
+  let s = sec(root, 'Attention over time', `Share of each outlet's homepage articles that name the subject, averaged over outlets, by ${unit}.`);
+  {
+    const { svg, w, hover } = chart(s), H = 240, m = { t: 10, r: 14, b: 26, l: 44 };
+    const parse = d => new Date(d), D = r.timeline.map(d => ({ ...d, x: parse(d.d) }));
+    const step = { day: 1, week: 7, month: 31 }[r.unit] * 864e5 * 1.6;
+    const x = d3.scaleUtc(d3.extent(D, d => d.x), [m.l, w - m.r]), y = d3.scaleLinear([0, d3.max(D, d => d.share) || 1], [H - m.b, m.t]).nice(4);
+    svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', 'Line chart of attention over time');
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)).tickFormat(v => v + '%'));
+    svg.append('g').attr('class', 'ax').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(w < 600 ? 5 : 10).tickSizeOuter(0));
+    const P = []; D.forEach((d, i) => { if (i && d.x - D[i - 1].x > step) P.push(null); P.push(d) });     // break the line at gaps in the data
+    svg.append('path').attr('fill', 'none').attr('stroke', 'var(--line)').attr('stroke-width', 2).attr('stroke-linejoin', 'round')
+      .attr('d', d3.line(d => x(d.x), d => y(d.share)).defined(Boolean)(P));
+    const g = svg.append('g').style('display', 'none'); g.append('line').attr('y1', m.t).attr('y2', H - m.b).attr('stroke', 'var(--cds-chart-axis)');
+    const c = g.append('circle').attr('r', 4).attr('fill', 'var(--line)').attr('stroke', 'var(--color-bg)').attr('stroke-width', 2);
+    svg.append('rect').attr('width', w).attr('height', H).attr('fill', 'transparent').on('pointermove', ev => {
+      const d = D[d3.bisector(d => d.x).center(D, x.invert(d3.pointer(ev, svg.node())[0]))]; g.style('display', null).attr('transform', `translate(${x(d.x)},0)`); c.attr('cy', y(d.share));
+      hover(ev, (unit === 'day' ? '' : unit === 'week' ? 'Week of ' : 'Month from ') + day(d.d), [d.share.toFixed(1) + '% of articles', num(d.articles) + ' articles']);
+    }).on('pointerleave', ev => { g.style('display', 'none'); hover(ev) });
+  }
+
+  // bars per outlet
+  s = sec(root, 'Attention by outlet', 'How much of each homepage the subject took up.');
+  {
+    const opts = [['share', 'All articles', 'of its articles'], ['top_share', 'Top sections', 'of its top-section space'], ['lead_share', 'Top story', 'of time in the top story slot']];
+    const bar = el('div', { className: 'row' }), host = el('div'); s.append(bar, host);
+    const paint = k => {
+      [...bar.children].forEach((b, i) => { b.classList.toggle('on', opts[i][0] === k); b.setAttribute('aria-pressed', opts[i][0] === k) }); host.replaceChildren();
+      const D = [...r.outlets].sort((a, b) => b[k] - a[k]), { svg, w, hover } = chart(host), rh = 26, L = 140, H = D.length * rh, x = d3.scaleLinear([0, d3.max(D, d => d[k]) || 1], [L, w - 56]);
+      svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', 'Bar chart by outlet');
+      const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+      g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+      g.append('rect').attr('x', L).attr('y', 5).attr('height', rh - 10).attr('width', d => Math.max(1, x(d[k]) - L)).attr('rx', 3).attr('fill', 'var(--line)');
+      g.append('text').attr('class', 'k').attr('x', d => x(d[k]) + 6).attr('y', rh / 2).attr('dy', '.35em').text(d => pct(d[k]));
+      g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [num(d.articles) + ' articles', ...opts.map(o => pct(d[o[0]]) + ' ' + o[2])])).on('pointerleave', ev => hover(ev));
+    };
+    opts.forEach(o => bar.append(el('button', { className: 'small', type: 'button', textContent: o[1], onclick: () => paint(o[0]) }))); paint('share');
+  }
+
+  // stance
+  const diverging = (host, D, title) => {
+    const { svg, w, hover } = chart(host), rh = 28, L = 140, R = 48, H = D.length * rh;
+    const lo = d3.max(D, d => d.e.neg) || 1, hi = d3.max(D, d => d.e.pos) || 1, x = d3.scaleLinear([-lo, hi], [L + 34, w - R - 34]);
+    svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', title);
+    const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+    g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+    g.append('rect').attr('x', d => x(-d.e.neg)).attr('width', d => Math.max(0, x(0) - x(-d.e.neg) - 1)).attr('y', 6).attr('height', rh - 12).attr('rx', 3).attr('fill', 'var(--neg)');
+    g.append('rect').attr('x', x(0) + 1).attr('width', d => Math.max(0, x(d.e.pos) - x(0) - 1)).attr('y', 6).attr('height', rh - 12).attr('rx', 3).attr('fill', 'var(--pos)');
+    g.append('text').attr('x', d => x(-d.e.neg) - 5).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => pct(d.e.neg));
+    g.append('text').attr('x', d => x(d.e.pos) + 6).attr('y', rh / 2).attr('dy', '.35em').text(d => pct(d.e.pos));
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)');
+    g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [...NS.map(([k, n]) => `${n}: ${pct(d.e[k])}`), `Net stance ${sgn(d.e.net)} ±${Math.max(d.e.moe, .5).toFixed(1)}`, `${num(d.e.n)} headlines read`])).on('pointerleave', ev => hover(ev));
+  };
+  if (rated.length) {
+    s = sec(root, 'Stance by outlet', 'Share of headlines about the subject that portray it negatively (left) or positively (right). The rest are neutral. Outlets are ordered from most critical to most favorable.');
+    s.append(legend()); diverging(s, rated.map(o => ({ name: o.name, e: o.stance })), 'Stance by outlet');
+  }
+  if (r.stance_time.length > 1) {
+    s = sec(root, 'Stance over time', 'The same shares over all outlets, by when the headline first appeared.');
+    s.append(legend()); diverging(s, r.stance_time.map(d => ({ name: d.d.length === 7 ? d3.utcFormat('%B %Y')(new Date(d.d)) : 'Week of ' + d3.utcFormat('%-d %b')(new Date(d.d)), e: d })), 'Stance over time');
+  }
+
+  // headlines
+  if (r.negative.length || r.positive.length) {
+    s = sec(root, 'Most prominent headlines', 'Headlines that spent the longest in the top story slot or top sections, at most three per outlet. Only the first words are shown. The link opens the article.');
+    const two = el('div', { className: 'two' }); s.append(two);
+    for (const [k, n] of [['negative', 'Negative'], ['positive', 'Positive']]) two.append(el('div', {}, el('h3', { textContent: n }), el('ul', { className: 'list' },
+      ...(r[k].length ? r[k].map(a => { const t = /^https?:/.test(a.url) ? el('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', textContent: a.text, dir: 'auto' }) : el('span', { textContent: a.text, dir: 'auto' });
+        t.style.display = 'block'; t.style.textAlign = 'left'; return el('li', {}, t, el('span', { className: 'muted', textContent: `${a.outlet} · ${day(a.d)}` })) }) : [el('li', { className: 'muted', textContent: 'None found.' })]))));
+  }
+
+  // table
+  s = sec(root, 'All figures by outlet', 'Net stance is the positive share minus the negative share. The margin (±) covers sampling error only.');
+  const cols = ['Outlet', 'Articles', '% of articles', '% of top sections', '% of top story time', 'Headlines', 'Headlines read', 'Negative', 'Neutral', 'Positive', 'Net stance'];
+  s.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', { textContent: c, scope: 'col' })))),
+    el('tbody', {}, ...r.outlets.map(o => { const e = o.stance; return el('tr', {}, ...[o.name, num(o.articles), pct(o.share), pct(o.top_share), pct(o.lead_share), num(o.headlines), num(o.coded),
+      ...(e ? [pct(e.neg), pct(e.neu), pct(e.pos), `${sgn(e.net)} ±${Math.max(e.moe, .5).toFixed(1)}`] : ['–', '–', '–', '–'])].map(c => el('td', { textContent: c }))) })))));
+
+  // method
+  s = sec(root, 'How this was made', '');
+  const miss = r.missing_days.length, all = T.coded >= T.headlines;
+  for (const t of [
+    `Homepages are captured regularly through the day. An article counts if a headline shown for it contains one of these words: ${S.aliases.join(', ')}.` + (S.excludes.length ? ` These phrases were ignored: ${S.excludes.join(', ')}.` : '') + ' Only headlines are searched, not article text. Headlines that use only a title, such as "the prime minister", are missed.',
+    `A language model (${r.model}) read ${all ? 'all' : 'a random sample of ' + num(T.coded) + ' of the'} ${num(T.headlines)} matching headlines and marked each one as negative, neutral or positive toward the subject. ` + (T.not_about ? `${pct(100 * T.not_about / T.coded_texts)} turned out not to be about the subject and are left out of the stance figures. ` : '') + 'Bad news reported without judgment counts as neutral. The model makes mistakes, so treat small differences between outlets with care.',
+    miss ? `No data was captured on ${num(miss)} of the ${num(d3.utcDay.count(new Date(S.start), new Date(S.end)) + 1)} days in this period.` : 'Data was captured on every day of this period.',
+    `Model cost: $${r.cost.toFixed(2)}.`]) s.append(el('p', { className: 'muted', textContent: t }));
+  h.scrollIntoView({ block: 'start' });
+}
+(async () => { if (!pw) return show('gate'); try { await enter(); route() } catch (x) { show('gate'); $('gateErr').textContent = x.message } })();
+</script>
+</body>
+</html>
