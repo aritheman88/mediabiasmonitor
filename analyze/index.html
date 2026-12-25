@@ -200,7 +200,7 @@ function chart(parent) {
   };
   return { svg, w, hover };
 }
-const legend = () => el('div', { className: 'key' }, ...NS.map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
+const legend = () => el('div', { className: 'key' }, ...NS.filter(x => x[0] !== 'neu').map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
 function sec(root, title, text) { const s = el('section', { className: 's' }, el('h2', { textContent: title }), el('p', { className: 'muted', textContent: text })); root.append(s); return s }
 
 function draw(r) {
@@ -217,7 +217,7 @@ function draw(r) {
   }
   const tiles = el('div', { className: 'tiles' }); root.append(tiles);
   for (const [v, l] of [[num(T.articles), 'articles on the homepages'], [pct(T.share), 'of all homepage articles'], [pct(T.lead_share), 'of time in the top story slot'],
-    ...(st ? [[sgn(st.net), `net stance (−100 to +100), ±${Math.max(st.moe, .5).toFixed(1)}`]] : [])])
+    ...(st ? [[sgn(st.net), `net stance (−100 to +100), ±${st.moe.toFixed(1)}`]] : [])])
     tiles.append(el('div', { className: 'tile' }, el('b', { textContent: v }), el('span', { textContent: l })));
 
   // timeline
@@ -271,7 +271,7 @@ function draw(r) {
     g.append('text').attr('x', d => x(-d.e.neg) - 5).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => pct(d.e.neg));
     g.append('text').attr('x', d => x(d.e.pos) + 6).attr('y', rh / 2).attr('dy', '.35em').text(d => pct(d.e.pos));
     svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)');
-    g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [...NS.map(([k, n]) => `${n}: ${pct(d.e[k])}`), `Net stance ${sgn(d.e.net)} ±${Math.max(d.e.moe, .5).toFixed(1)}`, `${num(d.e.n)} headlines read`])).on('pointerleave', ev => hover(ev));
+    g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [...NS.map(([k, n]) => `${n}: ${pct(d.e[k])}`), `Net stance ${sgn(d.e.net)} ±${d.e.moe.toFixed(1)}`, `${num(d.e.n)} headlines read`])).on('pointerleave', ev => hover(ev));
   };
   if (rated.length) {
     s = sec(root, 'Stance by outlet', 'Share of headlines about the subject that portray it negatively (left) or positively (right). The rest are neutral. Outlets are ordered from most critical to most favorable.');
@@ -296,14 +296,14 @@ function draw(r) {
   const cols = ['Outlet', 'Articles', '% of articles', '% of top sections', '% of top story time', 'Headlines', 'Headlines read', 'Negative', 'Neutral', 'Positive', 'Net stance'];
   s.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', { textContent: c, scope: 'col' })))),
     el('tbody', {}, ...r.outlets.map(o => { const e = o.stance; return el('tr', {}, ...[o.name, num(o.articles), pct(o.share), pct(o.top_share), pct(o.lead_share), num(o.headlines), num(o.coded),
-      ...(e ? [pct(e.neg), pct(e.neu), pct(e.pos), `${sgn(e.net)} ±${Math.max(e.moe, .5).toFixed(1)}`] : ['–', '–', '–', '–'])].map(c => el('td', { textContent: c }))) })))));
+      ...(e ? [pct(e.neg), pct(e.neu), pct(e.pos), `${sgn(e.net)} ±${e.moe.toFixed(1)}`] : ['–', '–', '–', '–'])].map(c => el('td', { textContent: c }))) })))));
 
   // method
   s = sec(root, 'How this was made', '');
   const miss = r.missing_days.length, all = T.coded >= T.headlines;
   for (const t of [
     `Homepages are captured regularly through the day. An article counts if a headline shown for it contains one of these words: ${S.aliases.join(', ')}.` + (S.excludes.length ? ` These phrases were ignored: ${S.excludes.join(', ')}.` : '') + ' Only headlines are searched, not article text. Headlines that use only a title, such as "the prime minister", are missed.',
-    `A language model (${r.model}) read ${all ? 'all' : 'a random sample of ' + num(T.coded) + ' of the'} ${num(T.headlines)} matching headlines and marked each one as negative, neutral or positive toward the subject. ` + (T.not_about ? `${pct(100 * T.not_about / T.coded_texts)} turned out not to be about the subject and are left out of the stance figures. ` : '') + 'Bad news reported without judgment counts as neutral. The model makes mistakes, so treat small differences between outlets with care.',
+    `A language model (${r.model}) read ${all ? 'all' : 'a random sample of ' + num(T.coded) + ' of the'} ${num(T.headlines)} matching headlines and marked each one as negative, neutral or positive toward the subject. ` + (T.not_about ? `${pct(100 * T.not_about / T.coded_texts)} turned out not to be about the subject and are left out of the stance figures. ` : '') + 'A rival\'s attack quoted without challenge counts as negative, and the subject\'s own unchallenged claims count as positive. Bad news reported without judgment is neutral. The model makes mistakes, so treat small differences between outlets with care.',
     miss ? `No data was captured on ${num(miss)} of the ${num(d3.utcDay.count(new Date(S.start), new Date(S.end)) + 1)} days in this period.` : 'Data was captured on every day of this period.',
     `Model cost: $${r.cost.toFixed(2)}.`]) s.append(el('p', { className: 'muted', textContent: t }));
   h.scrollIntoView({ block: 'start' });
