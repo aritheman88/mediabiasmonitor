@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="../assets/site.css">
 <script src="../assets/d3.v7.9.0.min.js"></script>
 <style>
-  :root { --neg: #dc3c3d; --neu: #d9d8d2; --pos: #257de0; --line: #257de0; }
-  @media (prefers-color-scheme: dark) { :root { --neg: #e25a5a; --neu: #4a4a48; --pos: #338ced; --line: #338ced; } }
+  :root { --neg: #dc3c3d; --neu: #d9d8d2; --pos: #257de0; --line: #257de0; --a: #6a4ce2; --b: #f47230; }
+  @media (prefers-color-scheme: dark) { :root { --neg: #e25a5a; --neu: #4a4a48; --pos: #338ced; --line: #338ced; --a: #9887ef; --b: #e76624; } }
   h1 { font-family: var(--font-serif); font-weight: 400; font-size: 2.2rem; margin: 0 0 8px; text-wrap: balance; }
   h2 { font-size: 1.25rem; margin: 0 0 4px; } h3 { font-size: 1rem; margin: 0 0 8px; }
   p { line-height: 1.5; max-width: 72ch; margin: 0 0 10px; }
@@ -38,6 +38,8 @@
     border-radius: 6px; padding: 8px 10px; font-size: .82rem; max-width: 260px; z-index: 5; display: none; line-height: 1.45; }
   .key { display: flex; gap: 14px; font-size: .84rem; color: var(--color-fg-muted); flex-wrap: wrap; } .key i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 6px; }
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+  .subj + .subj { border-top: 1px solid var(--color-border-line); margin-top: 20px; padding-top: 18px; }
+  .tabs { margin: 28px 0 0; }
   .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .86rem; } th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; font-variant-numeric: tabular-nums; }
   th:first-child, td:first-child { text-align: left; } th { font-weight: 600; color: var(--color-fg-muted); }
 </style>
@@ -60,24 +62,18 @@
   <form id="ask" class="panel">
     <div class="row">
       <label class="f grow">Subject<input type="text" id="term" dir="auto" maxlength="100" required></label>
+      <label class="f grow" id="term2Box" hidden>Compare with<input type="text" id="term2" dir="auto" maxlength="100"></label>
       <label class="f">From<input type="date" id="start" required></label>
       <label class="f">To<input type="date" id="end" required></label>
       <button class="main" id="go">Find headlines</button>
     </div>
+    <label class="c"><input type="checkbox" id="cmp"> Compare two subjects</label>
     <label class="c"><input type="checkbox" id="intl"> Also include international outlets (BBC, New York Times and others)</label>
     <p id="askErr" class="err" role="alert"></p>
   </form>
 
   <div id="check" class="panel" hidden>
-    <h2 id="ckTitle"></h2>
-    <p id="ckCount"></p>
-    <p id="ckNote" class="muted"></p>
-    <div class="two">
-      <label class="f">Words to look for, separated by commas<textarea id="al" dir="auto"></textarea></label>
-      <label class="f">Phrases to ignore (a different subject)<textarea id="ex" dir="auto"></textarea></label>
-    </div>
-    <p class="muted" style="margin-top:10px">Examples of what matched:</p>
-    <ul id="ckEx" class="list muted"></ul>
+    <div id="ckList"></div>
     <div class="row" style="margin-top:14px"><button class="main" id="run">Run the analysis</button><button id="again">Update the count</button>
     <span class="muted" id="ckCost"></span></div>
     <p id="ckErr" class="err" role="alert"></p>
@@ -100,7 +96,8 @@ const $ = id => document.getElementById(id), show = (id, on = true) => $(id).hid
 const store = { get: () => { try { return localStorage.getItem('mbm-pw') || '' } catch { return '' } }, set: v => { try { localStorage.setItem('mbm-pw', v) } catch {} } };
 let pw = store.get(), found = null, polling = 0;
 const num = d3.format(','), pct = v => (v >= 10 ? v.toFixed(0) : v.toFixed(1)) + '%';
-const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(0);
+const sgn = v => { const n = Math.round(v); return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) };
+const iso = t => '\u2068' + t + '\u2069';      // keeps Hebrew names from reordering the text around them
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e };
 const day = d => d3.utcFormat('%-d %b %Y')(new Date(d));
 
@@ -128,38 +125,52 @@ async function enter() {
   return list;
 }
 function saved(list) {
-  $('saved').replaceChildren(...(list.length ? list.map(r => el('li', {},
-    el('a', { href: '#' + r.id, textContent: r.label, dir: 'auto' }), ' ',
-    el('span', { className: 'muted', textContent: `${r.label_en && r.label_en !== r.label ? r.label_en + ' · ' : ''}${day(r.start)} to ${day(r.end)}${r.intl ? ' · with international outlets' : ''}` })))
-    : [el('li', { className: 'muted', textContent: 'No reports yet.' })]));
+  $('saved').replaceChildren(...(list.length ? list.map(r => {
+    const names = r.labels || [r.label], en = (r.labels_en || [r.label_en]).filter((x, i) => x && x !== names[i]);
+    return el('li', {}, el('a', { href: '#' + r.id, textContent: names.map(iso).join(' vs ') }), ' ',
+      el('span', { className: 'muted', textContent: `${en.length ? en.join(' vs ') + ' · ' : ''}${day(r.start)} to ${day(r.end)}${r.intl ? ' · with international outlets' : ''}` }));
+  }) : [el('li', { className: 'muted', textContent: 'No reports yet.' })]));
 }
 $('gate').onsubmit = async e => { e.preventDefault(); pw = $('pw').value; $('gateErr').textContent = '';
   try { await enter(); route() } catch (x) { $('gateErr').textContent = x.message } };
 
 const split = s => s.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+const box = (label, value) => { const t = el('textarea', { value, dir: 'auto' }); return [t, el('label', { className: 'f' }, label, t)] };
+$('cmp').onchange = () => { show('term2Box', $('cmp').checked); $('term2').required = $('cmp').checked; if ($('cmp').checked) $('term2').focus() };
 async function find(edited) {
-  const b = { term: $('term').value, start: $('start').value, end: $('end').value, intl: $('intl').checked };
-  if (edited) Object.assign(b, { aliases: split($('al').value), excludes: split($('ex').value) });
+  const base = { start: $('start').value, end: $('end').value, intl: $('intl').checked };
+  const terms = edited ? found.subjects.map(x => x.term) : [$('term').value, ...($('cmp').checked ? [$('term2').value] : [])];
+  if (edited) Object.assign(base, { start: found.start, end: found.end, intl: found.intl });
   const btns = [$('go'), $('again'), $('run')]; btns.forEach(x => x.disabled = true); $('go').textContent = 'Searching…';
   $('askErr').textContent = $('ckErr').textContent = '';
   try {
-    const r = await api('preview', b);
-    found = { ...(edited ? found : r), aliases: r.aliases, excludes: r.excludes, term: b.term, start: b.start, end: b.end, intl: b.intl };
-    $('ckTitle').textContent = found.label + (found.label_en && found.label_en !== found.label ? ` (${found.label_en})` : '');
-    $('ckCount').textContent = r.match.articles ? `${num(r.match.headlines)} headlines on ${num(r.match.articles)} articles in ${r.match.outlets} outlets.` : 'No headlines match these words in this period.';
-    $('ckNote').textContent = found.note || ''; $('al').value = r.aliases.join(', '); $('ex').value = r.excludes.join(', ');
-    $('ckEx').replaceChildren(...r.match.samples.map(t => el('li', { textContent: t, dir: 'auto' })));
-    $('ckCost').textContent = `Uses up to $${r.budget} of model credit and takes a few minutes.`;
-    show('check'); $('run').disabled = !r.match.articles;
-  } catch (x) { $(edited ? 'ckErr' : 'askErr').textContent = x.message; $('run').disabled = !found }
+    const got = await Promise.all(terms.map((term, i) => api('preview', { ...base, term, ...(edited ? words(i) : {}) })));
+    found = { ...base, subjects: got.map((r, i) => ({ ...(edited ? found.subjects[i] : r), term: terms[i], aliases: r.aliases, excludes: r.excludes, match: r.match })) };
+    $('ckList').replaceChildren(...found.subjects.map(x => {
+      const m = x.match, [al, alBox] = box('Words to look for, separated by commas', x.aliases.join(', ')), [ex, exBox] = box('Phrases to ignore (a different subject)', x.excludes.join(', '));
+      x.boxes = [al, ex];
+      const note = el('p', { className: 'muted', textContent: 'Examples of what matched:' }); note.style.marginTop = '10px';
+      return el('div', { className: 'subj' }, el('h2', { textContent: iso(x.label) + (x.label_en && x.label_en !== x.label ? ` (${x.label_en})` : '') }),
+        el('p', { textContent: m.articles ? `${num(m.headlines)} headlines on ${num(m.articles)} articles in ${m.outlets} outlets.` : 'No headlines match these words in this period.' }),
+        ...(x.note ? [el('p', { className: 'muted', textContent: x.note })] : []), el('div', { className: 'two' }, alBox, exBox),
+        ...(m.samples.length ? [note, el('ul', { className: 'list muted' }, ...m.samples.slice(0, terms.length > 1 ? 4 : 8).map(t => el('li', { textContent: t, dir: 'auto' })))] : []));
+    }));
+    $('run').textContent = terms.length > 1 ? 'Run the comparison' : 'Run the analysis';
+    $('ckCost').textContent = `Uses up to $${got[0].budget} of model credit${terms.length > 1 ? ' for both subjects together' : ''} and takes a few minutes.`;
+    show('check');
+  } catch (x) { $(edited ? 'ckErr' : 'askErr').textContent = x.message }
+  $('run').disabled = !found || found.subjects.some(x => !x.match.articles);
   $('go').disabled = $('again').disabled = false; $('go').textContent = 'Find headlines';
 }
-$('ask').onsubmit = e => { e.preventDefault(); show('rep', false); find(false) };
+const words = i => { const [al, ex] = found.subjects[i].boxes; return { aliases: split(al.value), excludes: split(ex.value) } };
+$('ask').onsubmit = e => { e.preventDefault(); show('rep', false); show('check', false); find(false) };
 $('again').onclick = () => find(true);
 $('run').onclick = async () => {
   $('run').disabled = true; $('ckErr').textContent = '';
-  try { const { id } = await api('run', { ...found, aliases: split($('al').value), excludes: split($('ex').value) }); show('check', false); location.hash = id }
-  catch (x) { $('ckErr').textContent = x.message; $('run').disabled = false }
+  try {
+    const { id } = await api('run', { start: found.start, end: found.end, intl: found.intl, subjects: found.subjects.map(({ boxes, match, ...x }, i) => ({ ...x, ...words(i) })) });
+    show('check', false); location.hash = id;
+  } catch (x) { $('ckErr').textContent = x.message; $('run').disabled = false }
 };
 
 async function route() {
@@ -172,16 +183,16 @@ async function route() {
       try { j = await api('status?id=' + id); miss = 0 } catch (x) { if (++miss > 4 || /No such/.test(x.message)) throw x; await new Promise(r => setTimeout(r, 4000)); continue }
       if (me !== polling) return;
       if (j.state === 'done') break;
-      show('prog'); $('pgTitle').textContent = j.label; $('pgTitle').dir = 'auto';
+      show('prog'); $('pgTitle').textContent = (j.labels || [j.label]).map(iso).join(' vs ');
       if (j.state === 'failed') { $('pgText').textContent = j.error; $('pgBar').style.width = 0; return }
-      const f = j.coded ? Math.max(j.coded / j.total, (j.spent || 0) / 2) : 0;
+      const f = (j.labels || []).length > 1 ? (j.spent || 0) / 2 : j.coded ? Math.max(j.coded / j.total, (j.spent || 0) / 2) : 0;
       $('pgBar').style.width = (5 + 90 * Math.min(1, f)) + '%';
       $('pgText').textContent = (j.stage || 'Starting') + '…' + (j.coded ? ` ${num(j.coded)} read so far.` : '') + ' You can close this page. The report will be saved below.';
       await new Promise(r => setTimeout(r, 3000));
     }
     const r = await api('report?id=' + id);
     if (me !== polling) return;
-    show('prog', false); draw(r); saved((await api('reports')).reports);
+    show('prog', false); r.parts ? drawBoth(r) : draw(r); saved((await api('reports')).reports);
   } catch (x) { show('prog'); $('pgTitle').textContent = 'Could not open the report'; $('pgText').textContent = x.message }
 }
 addEventListener('hashchange', route);
@@ -203,8 +214,8 @@ function chart(parent) {
 const legend = () => el('div', { className: 'key' }, ...NS.filter(x => x[0] !== 'neu').map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
 function sec(root, title, text) { const s = el('section', { className: 's' }, el('h2', { textContent: title }), el('p', { className: 'muted', textContent: text })); root.append(s); return s }
 
-function draw(r) {
-  const root = $('rep'), S = r.spec, T = r.totals, st = r.stance; root.replaceChildren(); show('rep');
+function draw(r, root = $('rep')) {
+  const S = r.spec, T = r.totals, st = r.stance; root.replaceChildren(); show('rep');
   const h = el('h1', { textContent: S.label, dir: 'auto' }); h.style.textAlign = 'left';
   const unit = { day: 'day', week: 'week', month: 'month' }[r.unit];
   root.append(h, el('p', { className: 'muted', textContent: `${S.label_en && S.label_en !== S.label ? S.label_en + ' · ' : ''}${day(S.start)} to ${day(S.end)} · ${T.outlets} ${S.intl ? 'Israeli and international' : 'Israeli'} news homepages` }));
@@ -319,7 +330,117 @@ function draw(r) {
     `A language model (${r.model}) read ${all ? 'all' : 'a random sample of ' + num(T.coded) + ' of the'} ${num(T.headlines)} matching headlines and marked each one as negative, neutral or positive toward the subject. ` + (T.not_about ? `${pct(100 * T.not_about / T.coded_texts)} turned out not to be about the subject and are left out of the stance figures. ` : '') + 'A rival\'s attack quoted without challenge counts as negative, and the subject\'s own unchallenged claims count as positive. Bad news reported without judgment is neutral. The model makes mistakes, so treat small differences between outlets with care.',
     miss ? `No data was captured on ${num(miss)} of the ${num(d3.utcDay.count(new Date(S.start), new Date(S.end)) + 1)} days in this period.` : 'Data was captured on every day of this period.',
     `Model cost: $${r.cost.toFixed(2)}.`]) s.append(el('p', { className: 'muted', textContent: t }));
-  h.scrollIntoView({ block: 'start' });
+  if (root === $('rep')) h.scrollIntoView({ block: 'start' });
+}
+
+// ------------------------------------------------------------ comparison of two subjects
+const AB = ['var(--a)', 'var(--b)'];
+function drawBoth(r) {
+  const root = $('rep'), names = r.parts.map(p => p.spec.label), host = el('div'), tabs = el('div', { className: 'row tabs' });
+  show('rep'); root.replaceChildren(tabs, host);
+  const views = [['Comparison', () => drawCompare(r, host)], ...r.parts.map((p, i) => [iso(names[i]), () => draw(p, host)])];
+  const open = k => { [...tabs.children].forEach((b, i) => { b.classList.toggle('on', i === k); b.setAttribute('aria-pressed', i === k) }); host.replaceChildren(); views[k][1]() };
+  views.forEach(([n], k) => tabs.append(el('button', { type: 'button', textContent: n, onclick: () => open(k) })));
+  open(0); tabs.scrollIntoView({ block: 'start' });
+}
+function lines(host, series, { fmt, min, title, tip, gap, months }) {
+  // series: [{ name, color, D: [{ x: Date, y, ... }] }]
+  const { svg, w, hover } = chart(host), H = 260, m = { t: 12, r: 16, b: 26, l: 48 }, all = series.flatMap(s => s.D);
+  const x = d3.scaleUtc(d3.extent(all, d => d.x), [m.l, w - m.r]), y = d3.scaleLinear([Math.min(min ?? Infinity, d3.min(all, d => d.y)), Math.max(0, d3.max(all, d => d.y))], [H - m.b, m.t]).nice(5);
+  svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', title);
+  svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(w - m.l - m.r)).tickFormat(fmt));
+  svg.append('g').attr('class', 'ax').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(w < 600 ? 5 : 10).tickSizeOuter(0));
+  if (y.domain()[0] < 0) svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--cds-chart-axis)');
+  for (const s of series) {
+    const P = []; s.D.forEach((d, i) => { if (i && d.x - s.D[i - 1].x > gap) P.push(null); P.push(d) });
+    svg.append('path').attr('fill', 'none').attr('stroke', s.color).attr('stroke-width', 2).attr('stroke-linejoin', 'round').attr('d', d3.line(d => x(d.x), d => y(d.y)).defined(Boolean)(P));
+    if (months) svg.append('g').selectAll('circle').data(s.D).join('circle').attr('cx', d => x(d.x)).attr('cy', d => y(d.y)).attr('r', 4).attr('fill', s.color).attr('stroke', 'var(--color-bg)').attr('stroke-width', 2);
+  }
+  const X = [...new Set(all.map(d => +d.x))].sort(d3.ascending), rule = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).attr('stroke', 'var(--cds-chart-axis)').style('display', 'none');
+  svg.append('rect').attr('width', w).attr('height', H).attr('fill', 'transparent').on('pointermove', ev => {
+    const t = X[d3.bisector(d => d).center(X, +x.invert(d3.pointer(ev, svg.node())[0]))]; rule.style('display', null).attr('x1', x(t)).attr('x2', x(t));
+    hover(ev, tip(new Date(t)), series.map(s => { const d = s.D.find(d => +d.x === t); return `${iso(s.name)}: ${d ? d.text : 'too few headlines'}` }));
+  }).on('pointerleave', ev => { rule.style('display', 'none'); hover(ev) });
+}
+function drawCompare(r, root) {
+  const P = r.parts, S = P[0].spec, N = P.map(p => p.spec.label), T = P.map(p => p.totals), st = P.map(p => p.stance);
+  const key = () => { const k = el('div', { className: 'key' }, ...N.map((n, i) => { const b = el('i'); b.style.background = AB[i]; return el('span', {}, b, iso(n)) })); k.style.marginTop = '8px'; return k };
+  const h = el('h1', { textContent: N.map(iso).join(' vs ') }); h.style.marginTop = '20px';
+  root.append(h, el('p', { className: 'muted', textContent: `${P.map(p => p.spec.label_en || p.spec.label).join(' vs ')} · ${day(S.start)} to ${day(S.end)} · ${T[0].outlets} ${S.intl ? 'Israeli and international' : 'Israeli'} news homepages` }));
+  const big = T[0].articles >= T[1].articles ? 0 : 1, ratio = T[big].articles / T[1 - big].articles;
+  let t = ratio < 1.05 ? 'Both subjects got about the same number of articles.' : `${iso(N[big])} was named in ${ratio.toFixed(1)} times as many articles as ${iso(N[1 - big])}.`;
+  if (st[0] && st[1]) {
+    const d = st[0].net - st[1].net, moe = Math.hypot(st[0].moe, st[1].moe), better = d > 0 ? 0 : 1;
+    t += Math.abs(d) > Math.max(moe, 1) ? ` Headlines were more favorable to ${iso(N[better])}: net stance ${sgn(st[better].net)}, against ${sgn(st[1 - better].net)} for ${iso(N[1 - better])}.` : ' Their headlines were about equally favorable.';
+  }
+  root.append(el('p', { textContent: t + ` ${num(r.both)} articles named both.` }));
+  const facts = [['Articles', i => num(T[i].articles)], ['Share of all homepage articles', i => pct(T[i].share)], ['Share of top sections', i => pct(T[i].top_share)], ['Share of time in the top story slot', i => pct(T[i].lead_share)],
+    ...(st[0] && st[1] ? [['Negative headlines', i => pct(st[i].neg)], ['Neutral headlines', i => pct(st[i].neu)], ['Positive headlines', i => pct(st[i].pos)], ['Net stance (−100 to +100)', i => `${sgn(st[i].net)} ±${st[i].moe.toFixed(1)}`]] : [])];
+  root.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: '' }), ...N.map(n => el('th', { textContent: iso(n), scope: 'col' })))),
+    el('tbody', {}, ...facts.map(([n, f]) => el('tr', {}, el('td', { textContent: n }), el('td', { textContent: f(0) }), el('td', { textContent: f(1) })))))));
+
+  const unit = P[0].unit;
+  let s = sec(root, 'Attention over time', `Share of each outlet's homepage articles that name the subject, averaged over outlets, by ${unit}.`); s.append(key());
+  lines(s, P.map((p, i) => ({ name: N[i], color: AB[i], D: p.timeline.map(d => ({ x: new Date(d.d), y: d.share, text: `${d.share.toFixed(1)}%, ${num(d.articles)} articles` })) })),
+    { fmt: v => v + '%', min: 0, title: 'Attention over time', gap: { day: 1, week: 7, month: 31 }[unit] * 864e5 * 1.6, tip: d => (unit === 'day' ? '' : unit === 'week' ? 'Week of ' : 'Month from ') + day(d) });
+
+  const O = P[0].outlets.map(o => ({ name: o.name, id: o.id, v: [o, P[1].outlets.find(q => q.id === o.id)] })).filter(o => o.v[1]);
+  s = sec(root, 'Attention by outlet', 'How much of each homepage each subject took up.');
+  {
+    const opts = [['share', 'All articles', 'of its articles'], ['top_share', 'Top sections', 'of its top-section space'], ['lead_share', 'Top story', 'of time in the top story slot']], bar = el('div', { className: 'row' }), host = el('div'); s.append(bar, key(), host);
+    const paint = k => {
+      [...bar.children].forEach((b, i) => { b.classList.toggle('on', opts[i][0] === k); b.setAttribute('aria-pressed', opts[i][0] === k) }); host.replaceChildren();
+      const D = [...O].sort((a, b) => b.v[0][k] + b.v[1][k] - a.v[0][k] - a.v[1][k]), { svg, w, hover } = chart(host), rh = 40, L = 140, x = d3.scaleLinear([0, d3.max(D, d => Math.max(d.v[0][k], d.v[1][k])) || 1], [L, w - 56]);
+      svg.attr('viewBox', [0, 0, w, D.length * rh]).attr('role', 'img').attr('aria-label', 'Attention by outlet for both subjects');
+      const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+      g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+      for (const i of [0, 1]) {
+        g.append('rect').attr('x', L).attr('y', 5 + i * 15).attr('height', 13).attr('width', d => Math.max(1, x(d.v[i][k]) - L)).attr('rx', 3).attr('fill', AB[i]);
+        g.append('text').attr('class', 'k').attr('x', d => x(d.v[i][k]) + 6).attr('y', 11.5 + i * 15).attr('dy', '.35em').text(d => pct(d.v[i][k]));
+      }
+      g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, N.map((n, i) => `${iso(n)}: ${pct(d.v[i][k])} ${opts.find(o => o[0] === k)[2]}, ${num(d.v[i].articles)} articles`))).on('pointerleave', ev => hover(ev));
+    };
+    opts.forEach(o => bar.append(el('button', { className: 'small', type: 'button', textContent: o[1], onclick: () => paint(o[0]) }))); paint('share');
+  }
+
+  const both = O.filter(o => o.v.every(v => v.stance && v.stance.n >= 20)).sort((a, b) => (b.v[0].stance.net - b.v[1].stance.net) - (a.v[0].stance.net - a.v[1].stance.net));
+  if (both.length) {
+    s = sec(root, 'Net stance by outlet', 'Positive share minus negative share of the headlines about each subject. Further left is more critical.' + (both.length < O.length ? ' Outlets with fewer than 20 headlines read on either subject are left out.' : ''));
+    const { svg, w, hover } = (s.append(key()), chart(s)), rh = 28, L = 140, top = 22, H = top + both.length * rh, nets = both.flatMap(o => o.v.map(v => v.stance.net));
+    s.children[1].after(el('p', { className: 'muted', textContent: `Outlets at the top favor ${iso(N[0])} most, relative to ${iso(N[1])}. Those at the bottom favor ${iso(N[1])} most.` }));
+    const x = d3.scaleLinear([Math.min(0, d3.min(nets)), Math.max(0, d3.max(nets))], [L + 14, w - 20]).nice();
+    svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', 'Net stance by outlet for both subjects');
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(0,${top})`).call(d3.axisTop(x).ticks(7).tickSize(-(H - top)).tickFormat(sgn));
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', top).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 1.5);
+    const g = svg.append('g').selectAll('g').data(both).join('g').attr('transform', (d, i) => `translate(0,${top + i * rh})`);
+    g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+    g.append('line').attr('x1', d => x(d.v[0].stance.net)).attr('x2', d => x(d.v[1].stance.net)).attr('y1', rh / 2).attr('y2', rh / 2).attr('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 2);
+    for (const i of [0, 1]) g.append('circle').attr('cx', d => x(d.v[i].stance.net)).attr('cy', rh / 2).attr('r', 6).attr('fill', AB[i]).attr('stroke', 'var(--color-bg)').attr('stroke-width', 2);
+    g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, N.map((n, i) => { const e = d.v[i].stance; return `${iso(n)}: ${sgn(e.net)} ±${e.moe.toFixed(1)} (${pct(e.neg)} negative, ${pct(e.pos)} positive, ${num(e.n)} read)` }))).on('pointerleave', ev => hover(ev));
+  }
+
+  const by = P.map(p => p.stance_time_by), can = O.filter(o => by.every(b => (b[o.id] || []).length > 1)).sort((a, b) => a.name.localeCompare(b.name));
+  if (P.every(p => p.stance_time.length > 1)) {
+    const monthly = P[0].stance_time[0].d.length === 7;
+    s = sec(root, 'Net stance over time', 'Positive share minus negative share, by when the headline first appeared.');
+    const pick = el('select', { className: 'dash-select' }, el('option', { value: '', textContent: 'All outlets' }), ...can.map(o => el('option', { value: o.id, textContent: o.name }))), host = el('div'), note = el('p', { className: 'muted' });
+    pick.style.width = 'fit-content'; if (can.length) s.append(el('label', { className: 'f' }, 'Outlet', pick)); s.append(key(), host, note);
+    const paint = () => {
+      host.replaceChildren();
+      lines(host, P.map((p, i) => ({ name: N[i], color: AB[i], D: (pick.value ? by[i][pick.value] : p.stance_time).map(d => ({ x: new Date(d.d), y: d.net, text: `${sgn(d.net)} ±${d.moe.toFixed(1)}, ${num(d.n)} headlines read` })) })),
+        { fmt: sgn, title: 'Net stance over time', months: true, gap: (monthly ? 31 : 7) * 864e5 * 1.6, tip: d => monthly ? d3.utcFormat('%B %Y')(d) : 'Week of ' + day(d) });
+      note.textContent = `${monthly ? 'Months' : 'Weeks'} with fewer than ${pick.value ? 10 : 20} headlines read are left out.` + (pick.value ? ' Single-outlet points rest on few headlines, so small changes may be chance.' : '');
+    };
+    pick.onchange = paint; paint();
+  }
+
+  s = sec(root, 'All figures by outlet', `For each outlet: ${iso(N[0])} first, then ${iso(N[1])}.`);
+  const cols = [['Articles', v => num(v.articles)], ['% of articles', v => pct(v.share)], ['% of top story time', v => pct(v.lead_share)], ['Negative', v => v.stance ? pct(v.stance.neg) : '–'], ['Positive', v => v.stance ? pct(v.stance.pos) : '–'], ['Net stance', v => v.stance ? `${sgn(v.stance.net)} ±${v.stance.moe.toFixed(1)}` : '–']];
+  s.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Outlet', scope: 'col' }), ...cols.map(c => el('th', { textContent: c[0], colSpan: 2, scope: 'colgroup' })))),
+    el('tbody', {}, ...O.map(o => el('tr', {}, el('td', { textContent: o.name }), ...cols.flatMap(c => o.v.map(v => el('td', { textContent: c[1](v) })))))))));
+  s = sec(root, 'How this was made', '');
+  s.append(el('p', { className: 'muted', textContent: `Both subjects were searched in the same homepages over the same period. A headline that names both is rated once for each subject. The model read ${num(T[0].coded)} of ${num(T[0].headlines)} headlines on ${iso(N[0])} and ${num(T[1].coded)} of ${num(T[1].headlines)} on ${iso(N[1])}. The ± margins cover sampling error only. The search words, example headlines and full method are in each subject's own tab above.` }),
+    el('p', { className: 'muted', textContent: `Model cost: $${r.cost.toFixed(2)}.` }));
 }
 (async () => { if (!pw) return show('gate'); try { await enter(); route() } catch (x) { show('gate'); $('gateErr').textContent = x.message } })();
 </script>
