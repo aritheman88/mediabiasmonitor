@@ -260,9 +260,9 @@ function draw(r) {
   }
 
   // stance
-  const diverging = (host, D, title) => {
+  const diverging = (host, D, title, max) => {
     const { svg, w, hover } = chart(host), rh = 28, L = 140, R = 48, H = D.length * rh;
-    const lo = d3.max(D, d => d.e.neg) || 1, hi = d3.max(D, d => d.e.pos) || 1, x = d3.scaleLinear([-lo, hi], [L + 34, w - R - 34]);
+    const lo = max?.neg || d3.max(D, d => d.e.neg) || 1, hi = max?.pos || d3.max(D, d => d.e.pos) || 1, x = d3.scaleLinear([-lo, hi], [L + 34, w - R - 34]);
     svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', title);
     const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
     g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
@@ -278,8 +278,21 @@ function draw(r) {
     s.append(legend()); diverging(s, rated.map(o => ({ name: o.name, e: o.stance })), 'Stance by outlet');
   }
   if (r.stance_time.length > 1) {
-    s = sec(root, 'Stance over time', 'The same shares over all outlets, by when the headline first appeared.');
-    s.append(legend()); diverging(s, r.stance_time.map(d => ({ name: d.d.length === 7 ? d3.utcFormat('%B %Y')(new Date(d.d)) : 'Week of ' + d3.utcFormat('%-d %b')(new Date(d.d)), e: d })), 'Stance over time');
+    s = sec(root, 'Stance over time', 'The same shares, by when the headline first appeared. The scale stays the same for every outlet.');
+    const by = r.stance_time_by || {}, names = r.outlets.filter(o => (by[o.id] || []).length).sort((a, b) => a.name.localeCompare(b.name));
+    const all = [r.stance_time, ...names.map(o => by[o.id])].flat(), max = { neg: d3.max(all, d => d.neg), pos: d3.max(all, d => d.pos) };
+    const pick = el('select', { className: 'dash-select' }, el('option', { value: '', textContent: 'All outlets' }), ...names.map(o => el('option', { value: o.id, textContent: o.name })));
+    const note = el('p', { className: 'muted' }), host = el('div');
+    note.style.marginTop = '8px'; pick.style.width = 'fit-content';
+    if (names.length > 1) s.append(el('label', { className: 'f' }, 'Outlet', pick));
+    const key = legend(); key.style.marginTop = '10px'; s.append(key, host, note);
+    const paint = () => {
+      const D = pick.value ? by[pick.value] : r.stance_time, fewest = pick.value ? 10 : 20, unit = r.stance_time[0].d.length === 7 ? 'Months' : 'Weeks';
+      host.replaceChildren();
+      diverging(host, D.map(d => ({ name: d.d.length === 7 ? d3.utcFormat('%B %Y')(new Date(d.d)) : 'Week of ' + d3.utcFormat('%-d %b')(new Date(d.d)), e: d })), 'Stance over time, ' + pick.selectedOptions[0].textContent, max);
+      note.textContent = `${unit} with fewer than ${fewest} headlines read are left out.` + (pick.value ? ' One outlet has far fewer headlines than all of them together, so small changes may be chance. Point at a row to see the margin.' : '');
+    };
+    pick.onchange = paint; paint();
   }
 
   // headlines
