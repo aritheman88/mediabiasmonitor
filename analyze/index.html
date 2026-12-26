@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="../assets/site.css">
 <script src="../assets/d3.v7.9.0.min.js"></script>
 <style>
-  :root { --neg: #dc3c3d; --neu: #d9d8d2; --pos: #257de0; --line: #257de0; --a: #6a4ce2; --b: #f47230; }
-  @media (prefers-color-scheme: dark) { :root { --neg: #e25a5a; --neu: #4a4a48; --pos: #338ced; --line: #338ced; --a: #9887ef; --b: #e76624; } }
+  :root { --neg: #dc3c3d; --neu: #d9d8d2; --pos: #257de0; --line: #257de0; --a: #6a4ce2; --b: #f47230; --q0: #257de0; --q1: #f47230; --q2: #00b894; --q3: #f2a600; --q4: #ee7fac; }
+  @media (prefers-color-scheme: dark) { :root { --neg: #e25a5a; --neu: #4a4a48; --pos: #338ced; --line: #338ced; --a: #9887ef; --b: #e76624; --q0: #338ced; --q1: #e76624; --q2: #00a888; --q3: #d28e05; --q4: #e24d8b; } }
   h1 { font-family: var(--font-serif); font-weight: 400; font-size: 2.2rem; margin: 0 0 8px; text-wrap: balance; }
   h2 { font-size: 1.25rem; margin: 0 0 4px; } h3 { font-size: 1rem; margin: 0 0 8px; }
   p { line-height: 1.5; max-width: 72ch; margin: 0 0 10px; }
@@ -43,6 +43,9 @@
   .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-size: .86rem; } th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; font-variant-numeric: tabular-nums; }
   th:first-child, td:first-child, .arts th, .arts td { text-align: left; } .arts td { vertical-align: top; } .arts .t { white-space: normal; min-width: 240px; } .arts td.key { display: table-cell; } .sub { display: block; font-size: .78rem; overflow-wrap: anywhere; }
   th { font-weight: 600; color: var(--color-fg-muted); }
+  .words { max-width: 74ch; } .words[dir=rtl] { margin-left: auto; } .words h2, .words h3 { margin-top: 22px; } .words .lead { font-size: 1.12rem; }
+  .words sup { font-size: .7rem; line-height: 0; margin-inline-start: 2px; } .words sup a { text-decoration: none; } .src { font-size: .86rem; padding-inline-start: 1.8em; margin: 0; } .src li { padding: 3px 0; }
+  .src li:target { background: var(--color-panel); }
 </style>
 </head>
 <body>
@@ -60,8 +63,15 @@
 <p id="wait" class="muted" role="status" hidden>Opening… The first visit after a quiet spell can take up to 20 seconds.</p>
 
 <div id="app" hidden>
-  <h1>Analyze a subject</h1>
-  <p>Type a person, organization or topic in Hebrew or English. You get how much Israeli news homepages covered it and how their headlines portray it.</p>
+  <h1>Analyze the news</h1>
+  <div class="row" role="group" aria-label="What to analyze" style="margin:14px 0"><button type="button" class="small on" id="mSubject" aria-pressed="true">A subject</button><button type="button" class="small" id="mQuestion" aria-pressed="false">A question</button></div>
+  <p id="intro"></p>
+  <form id="askQ" class="panel" hidden>
+    <label class="f">Your question<textarea id="question" dir="auto" maxlength="400" required placeholder="איך כלי התקשורת השונים מכסים את…"></textarea></label>
+    <label class="c"><input type="checkbox" id="intlQ"> Also include international outlets (BBC, New York Times and others)</label>
+    <div class="row" style="margin-top:14px"><button class="main" id="goQ">Plan the answer</button></div>
+    <p id="askQErr" class="err" role="alert"></p>
+  </form>
   <form id="ask" class="panel">
     <div class="row">
       <label class="f grow">Subject<input type="text" id="term" dir="auto" maxlength="100" required></label>
@@ -80,6 +90,17 @@
     <div class="row" style="margin-top:14px"><button class="main" id="run">Run the analysis</button><button id="again">Update the count</button>
     <span class="muted" id="ckCost"></span></div>
     <p id="ckErr" class="err" role="alert"></p>
+  </div>
+
+  <div id="planBox" class="panel" hidden>
+    <h2 id="plTitle" dir="auto" style="text-align:left"></h2><p id="plCount"></p>
+    <div class="row"><label class="f">From<input type="date" id="plStart" required></label><label class="f">To<input type="date" id="plEnd" required></label>
+    <label class="f grow">Whose portrayal to rate (optional)<input type="text" id="plTarget" dir="auto" maxlength="150"></label></div>
+    <div class="two" style="margin-top:12px"><label class="f">What counts as relevant. A model checks every match against this.<textarea id="plCriteria" dir="auto" maxlength="1500" style="min-height:130px"></textarea></label>
+    <label class="f">Words to look for, separated by commas<textarea id="plWords" dir="auto" style="min-height:130px"></textarea></label></div>
+    <div id="plSamples"></div>
+    <div class="row" style="margin-top:14px"><button class="main" id="runQ">Answer the question</button><button id="againQ">Update the count</button><span class="muted" id="plCost"></span></div>
+    <p id="plErr" class="err" role="alert"></p>
   </div>
 
   <div id="prog" class="panel" hidden aria-live="polite">
@@ -125,7 +146,7 @@ async function enter() {
     $('end').value = iso(last); $('start').value = iso(d3.utcDay.offset(d3.utcYear.offset(last, -1), 1));
     for (const i of ['start', 'end']) { $(i).min = list.first; $(i).max = iso(last) }
   }
-  saved(list.reports);
+  saved(list.reports); if (!$('intro').textContent) mode('subject');
   return list;
 }
 function saved(list) {
@@ -135,6 +156,36 @@ function saved(list) {
       el('span', { className: 'muted', textContent: `${en.length ? en.join(' vs ') + ' · ' : ''}${day(r.start)} to ${day(r.end)}${r.intl ? ' · with international outlets' : ''}` }));
   }) : [el('li', { className: 'muted', textContent: 'No reports yet.' })]));
 }
+const INTRO = { subject: 'Type a person, organization or topic in Hebrew or English. You get how much Israeli news homepages covered it and how their headlines portray it.',
+  question: 'Ask how the news covered something, in Hebrew or English, in your own words. You get a written answer with links to the articles, and the figures behind it.' };
+function mode(m) {
+  const q = m === 'question'; $('intro').textContent = INTRO[m]; show('ask', !q); show('askQ', q); show('check', false); show('planBox', false);
+  for (const [b, on] of [['mSubject', !q], ['mQuestion', q]]) { $(b).classList.toggle('on', on); $(b).setAttribute('aria-pressed', on) }
+}
+$('mSubject').onclick = () => mode('subject'); $('mQuestion').onclick = () => { mode('question'); $('question').focus() };
+let plan = null;
+const edited = () => ({ ...plan, start: $('plStart').value, end: $('plEnd').value, target: $('plTarget').value, criteria: $('plCriteria').value, aliases: split($('plWords').value) });
+async function planning(again) {
+  const btns = [$('goQ'), $('againQ'), $('runQ')]; btns.forEach(b => b.disabled = true); $('askQErr').textContent = $('plErr').textContent = '';
+  if (!again) $('goQ').textContent = 'Planning… about half a minute';
+  let n = null;
+  try {
+    const r = await api('plan', again ? { plan: edited() } : { question: $('question').value, intl: $('intlQ').checked }); plan = r.plan; n = r.match.articles;
+    $('plTitle').textContent = plan.label; $('plStart').value = plan.start; $('plEnd').value = plan.end; $('plTarget').value = plan.target; $('plCriteria').value = plan.criteria; $('plWords').value = plan.aliases.join(', ');
+    for (const i of ['plStart', 'plEnd']) { $(i).min = $('start').min; $(i).max = $('end').max }
+    $('plCount').textContent = (n ? `${num(n)} articles in ${r.match.outlets} outlets contain these words. Many will turn out to be about something else.` : 'No headlines contain these words in this period.') + (plan.outlets.length ? ` Limited to ${plan.outlets.length} ${plan.outlets.length > 1 ? 'outlets' : 'outlet'} named in the question.` : '');
+    $('plSamples').replaceChildren(...(n ? [Object.assign(el('p', { className: 'muted', textContent: 'Examples of what matched:' }), { style: 'margin-top:10px' }), el('ul', { className: 'list muted' }, ...r.match.samples.map(t => el('li', { textContent: t, dir: 'auto' })))] : []));
+    $('plCost').textContent = `Uses up to $${r.budget} of model credit and takes a few minutes.`; show('planBox');
+  } catch (x) { $(again ? 'plErr' : 'askQErr').textContent = x.message; n = again ? 1 : null }
+  btns.forEach(b => b.disabled = false); $('runQ').disabled = !n; $('goQ').textContent = 'Plan the answer';
+}
+$('askQ').onsubmit = e => { e.preventDefault(); show('rep', false); show('planBox', false); planning(false) };
+$('againQ').onclick = () => planning(true);
+$('runQ').onclick = async () => {
+  $('runQ').disabled = true; $('plErr').textContent = '';
+  try { const { id } = await api('run', { plan: edited() }); show('planBox', false); location.hash = id }
+  catch (x) { $('plErr').textContent = x.message; $('runQ').disabled = false }
+};
 $('gate').onsubmit = async e => { e.preventDefault(); pw = $('pw').value; $('gateErr').textContent = '';
   try { await enter(); route() } catch (x) { $('gateErr').textContent = x.message } };
 
@@ -197,7 +248,7 @@ async function route() {
     }
     const r = await api('report?id=' + id);
     if (me !== polling) return;
-    show('prog', false); r.parts ? drawBoth(r) : draw(r, $('rep'), 0); saved((await api('reports')).reports);
+    show('prog', false); r.kind === 'question' ? drawQuestion(r) : r.parts ? drawBoth(r) : draw(r, $('rep'), 0); saved((await api('reports')).reports);
   } catch (x) { show('prog'); $('pgTitle').textContent = 'Could not open the report'; $('pgText').textContent = x.message }
 }
 addEventListener('hashchange', route);
@@ -217,6 +268,20 @@ function chart(parent) {
   return { svg, w, hover };
 }
 const legend = () => el('div', { className: 'key' }, ...NS.filter(x => x[0] !== 'neu').map(([k, n]) => { const i = el('i'); i.style.background = `var(--${k})`; return el('span', {}, i, n) }));
+// negative to the left, positive to the right
+const diverging = (host, D, title, max) => {
+  const { svg, w, hover } = chart(host), rh = 28, L = 140, R = 48, H = D.length * rh;
+  const lo = max?.neg || d3.max(D, d => d.e.neg) || 1, hi = max?.pos || d3.max(D, d => d.e.pos) || 1, x = d3.scaleLinear([-lo, hi], [L + 34, w - R - 34]);
+  svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', title);
+  const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+  g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+  g.append('rect').attr('x', d => x(-d.e.neg)).attr('width', d => Math.max(0, x(0) - x(-d.e.neg) - 1)).attr('y', 6).attr('height', rh - 12).attr('rx', 3).attr('fill', 'var(--neg)');
+  g.append('rect').attr('x', x(0) + 1).attr('width', d => Math.max(0, x(d.e.pos) - x(0) - 1)).attr('y', 6).attr('height', rh - 12).attr('rx', 3).attr('fill', 'var(--pos)');
+  g.append('text').attr('x', d => x(-d.e.neg) - 5).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => pct(d.e.neg));
+  g.append('text').attr('x', d => x(d.e.pos) + 6).attr('y', rh / 2).attr('dy', '.35em').text(d => pct(d.e.pos));
+  svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)');
+  g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [...NS.map(([k, n]) => `${n}: ${pct(d.e[k])}`), `Net stance ${sgn(d.e.net)}` + (d.e.moe == null ? '' : ` ±${d.e.moe.toFixed(1)}`), `${num(d.e.n)} headlines read`])).on('pointerleave', ev => hover(ev));
+};
 function sec(root, title, text) { const s = el('section', { className: 's' }, el('h2', { textContent: title }), el('p', { className: 'muted', textContent: text })); root.append(s); return s }
 
 // "Minimum headlines" menu. Until the reader picks a value, it is the highest one (from `start` down) that keeps at least half of the rows.
@@ -289,19 +354,6 @@ function draw(r, root, part, id = r.id) {
   }
 
   // stance
-  const diverging = (host, D, title, max) => {
-    const { svg, w, hover } = chart(host), rh = 28, L = 140, R = 48, H = D.length * rh;
-    const lo = max?.neg || d3.max(D, d => d.e.neg) || 1, hi = max?.pos || d3.max(D, d => d.e.pos) || 1, x = d3.scaleLinear([-lo, hi], [L + 34, w - R - 34]);
-    svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', title);
-    const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
-    g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
-    g.append('rect').attr('x', d => x(-d.e.neg)).attr('width', d => Math.max(0, x(0) - x(-d.e.neg) - 1)).attr('y', 6).attr('height', rh - 12).attr('rx', 3).attr('fill', 'var(--neg)');
-    g.append('rect').attr('x', x(0) + 1).attr('width', d => Math.max(0, x(d.e.pos) - x(0) - 1)).attr('y', 6).attr('height', rh - 12).attr('rx', 3).attr('fill', 'var(--pos)');
-    g.append('text').attr('x', d => x(-d.e.neg) - 5).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => pct(d.e.neg));
-    g.append('text').attr('x', d => x(d.e.pos) + 6).attr('y', rh / 2).attr('dy', '.35em').text(d => pct(d.e.pos));
-    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y2', H).attr('stroke', 'var(--cds-chart-axis)');
-    g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [...NS.map(([k, n]) => `${n}: ${pct(d.e[k])}`), `Net stance ${sgn(d.e.net)} ±${d.e.moe.toFixed(1)}`, `${num(d.e.n)} headlines read`])).on('pointerleave', ev => hover(ev));
-  };
   const withStance = r.outlets.filter(o => o.stance).sort((a, b) => a.stance.net - b.stance.net);
   if (withStance.length) {
     s = sec(root, 'Stance by outlet', 'Share of headlines about the subject that portray it negatively (left) or positively (right). The rest are neutral. Outlets are ordered from most critical to most favorable.');
@@ -367,8 +419,8 @@ const span = ([a, b]) => a === b ? when(a) : `${when(a)} to ${Math.floor(a / 24)
 const long = h => h < 48 ? h + (h === 1 ? ' hour' : ' hours') : (h / 24).toFixed(1).replace('.0', '') + ' days';
 const nice = u => { let t = u.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''); try { t = decodeURI(t) } catch {} return t.length > 64 ? t.slice(0, 63) + '…' : t };
 const STANCE = { '-1': ['Negative', 'neg'], 0: ['Neutral', 'neu'], 1: ['Positive', 'pos'], null: ['Not about the subject'], 9: ['Not read'] };
-function articles(root, id, part, total) {
-  const s = sec(root, 'Articles', 'Every article that names the subject, with when it was on the homepage and in the top sections. Only the first words of each title are shown. The link opens the article.');
+function articles(root, id, part, total, { angles = [], stance = true, which = 'that names the subject' } = {}) {
+  const s = sec(root, 'Articles', `Every article ${which}, with when it was on the homepage and in the top sections. Only the first words of each title are shown. The link opens the article.`);
   const host = el('div'), err = el('p', { className: 'err' }), key = id + '-' + part;
   const go = el('button', { type: 'button', textContent: `Show the ${num(total)} articles` });
   s.append(go, err, host);
@@ -383,6 +435,7 @@ function articles(root, id, part, total) {
     const [out, outBox] = select('Outlet', [['', 'All outlets'], ...outlets.map((n, i) => [i, n])]);
     const [st, stBox] = select('Stance', [['', 'Any'], ...[-1, 0, 1, null, 9].filter(k => rows.some(r => r[5] === k)).map(k => [String(k), STANCE[k][0]])]);
     const [place, placeBox] = select('Placement', [['', 'Anywhere on the homepage'], ['top', 'Top sections only']]);
+    const angle = k => angles[k]?.name || 'Other', [an, anBox] = select('Angle', [['', 'Any'], ...[...angles.keys(), -1].filter(k => rows.some(r => r[6] === k)).map(k => [k, angle(k)])]);
     const orders = { new: ['Newest first', r => -r[3][0]], old: ['Oldest first', r => r[3][0]], site: ['Longest on the homepage', r => -r[3][2]], top: ['Longest in the top sections', r => r[4] ? -r[4][2] : 1] };
     const [order, orderBox] = select('Order', Object.entries(orders).map(([k, v]) => [k, v[0]]));
     const count = el('p', { className: 'muted' }), body = el('tbody'), more = el('button', { type: 'button', textContent: 'Show more' });
@@ -393,21 +446,21 @@ function articles(root, id, part, total) {
       if (color) dot.style.background = `var(--${color})`;
       const title = el('bdi', { textContent: text });
       return el('tr', {}, el('td', { className: 't' }, ok ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title, el('span', { className: 'muted sub' }, el('bdi', { textContent: nice(url), dir: 'ltr' }))) : title),
-        el('td', { textContent: outlets[o] }), time(site), time(top), el('td', { className: 'key' }, el('span', {}, ...(color ? [dot] : []), label)));
+        el('td', { textContent: outlets[o] }), time(site), time(top), ...(stance ? [el('td', { className: 'key' }, el('span', {}, ...(color ? [dot] : []), label))] : []), ...(angles.length ? [el('td', {}, el('bdi', { textContent: angle(r[6]) }))] : []));
     };
     let D = [];
     const paint = n => {
       if (n === PAGE) {
         const f = orders[order.value][1];
-        D = rows.filter(r => (!out.value || r[0] === +out.value) && (!st.value || String(r[5]) === st.value) && (!place.value || r[4])).sort((a, b) => f(a) - f(b));
+        D = rows.filter(r => (!out.value || r[0] === +out.value) && (!st.value || String(r[5]) === st.value) && (!place.value || r[4]) && (!an.value || r[6] === +an.value)).sort((a, b) => f(a) - f(b));
         body.replaceChildren();
       }
       body.append(...D.slice(n - PAGE, n).map(row));
       count.textContent = D.length ? `Showing ${num(Math.min(n, D.length))} of ${num(D.length)} articles` : 'No articles match these filters.';
       more.hidden = n >= D.length; more.onclick = () => paint(n + PAGE);
     };
-    host.replaceChildren(el('div', { className: 'row' }, outBox, stBox, placeBox, orderBox), count,
-      el('div', { className: 'scroll' }, el('table', { className: 'arts' }, el('thead', {}, el('tr', {}, ...['Article', 'Outlet', 'On the homepage', 'In the top sections', 'Stance'].map(c => el('th', { textContent: c, scope: 'col' })))), body)), more,
+    host.replaceChildren(el('div', { className: 'row' }, outBox, ...(stance ? [stBox] : []), ...(angles.length ? [anBox] : []), placeBox, orderBox), count,
+      el('div', { className: 'scroll' }, el('table', { className: 'arts' }, el('thead', {}, el('tr', {}, ...['Article', 'Outlet', 'On the homepage', 'In the top sections', ...(stance ? ['Stance'] : []), ...(angles.length ? ['Angle'] : [])].map(c => el('th', { textContent: c, scope: 'col' })))), body)), more,
       Object.assign(el('p', { className: 'muted', textContent: 'Times are Israel time, from checks made about once an hour. Only the report\'s dates are covered. Breaks longer than 6 hours are not counted in the length of time. "Top sections" means the top story and the main articles around it.' }), { style: 'margin-top:12px' }));
     paint(PAGE);
   }
@@ -526,6 +579,79 @@ function drawCompare(r, root) {
   s = sec(root, 'How this was made', '');
   s.append(el('p', { className: 'muted', textContent: `Both subjects were searched in the same homepages over the same period. A headline that names both is rated once for each subject. The model read ${num(T[0].coded)} of ${num(T[0].headlines)} headlines on ${iso(N[0])} and ${num(T[1].coded)} of ${num(T[1].headlines)} on ${iso(N[1])}. The ± margins cover sampling error only. The search words, example headlines and full method are in each subject's own tab above.` }),
     el('p', { className: 'muted', textContent: `Model cost: $${r.cost.toFixed(2)}.` }));
+}
+// ------------------------------------------------------------ the answer to a question
+function drawQuestion(r) {
+  const root = $('rep'), S = r.spec, T = r.totals, he = S.language === 'he', O = r.by_outlet, A = r.angles, sampled = T.read < T.matched; root.replaceChildren(); show('rep');
+  const cited = t => t.split(/(\[\d+\])/).map(p => { const n = /^\[(\d+)\]$/.exec(p)?.[1], x = n && r.sources[n - 1]; if (!x) return p;
+    return el('sup', {}, el('a', { textContent: n, title: `${x.outlet}: ${x.text}`, ...(/^https?:/.test(x.url) ? { href: x.url, target: '_blank', rel: 'noopener noreferrer' } : {}) })) });
+  const h = el('h1', { textContent: S.question, dir: 'auto' }), w = el('div', { className: 'words', dir: he ? 'rtl' : 'ltr', lang: S.language }); h.style.fontSize = '1.8rem';
+  root.append(h, el('p', { className: 'muted', textContent: `${day(S.start)} to ${day(S.end)} · ${num(T.relevant)} relevant articles found in ${O.filter(o => o.n).length} of ${O.length} news homepages` }), w);
+  w.append(el('p', { className: 'lead' }, ...cited(r.answer)), ...r.findings.flatMap(f => [el('h3', {}, ...cited(f.title)), el('p', {}, ...cited(f.text))]));
+  if (r.outlets.length) w.append(el('h2', { textContent: he ? 'לפי כלי תקשורת' : 'Outlet by outlet' }), ...r.outlets.map(o => el('p', {}, el('b', { textContent: iso(o.name) + ': ' }), ...cited(o.text))));
+  if (r.caveat) w.append(el('p', { className: 'muted' }, ...cited(r.caveat)));
+  if (r.sources.length) { const d = el('details', {}, el('summary', { className: 'muted', textContent: he ? `מקורות (${r.sources.length})` : `Sources (${r.sources.length})` }),
+    el('ol', { className: 'src' }, ...r.sources.map(x => el('li', {}, el('bdi', { textContent: x.outlet }), ' · ', /^https?:/.test(x.url) ? el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, el('bdi', { textContent: x.text })) : el('bdi', { textContent: x.text }), el('span', { className: 'muted', textContent: ` · ${iso(when(x.first))}` }))))); d.style.marginTop = '14px'; w.append(d) }
+
+  const color = i => i < A.length ? `var(--q${i})` : 'var(--neu)', names = [...A.map(a => a.name), 'Other'], other = O.some(o => o.other);
+  let s = sec(root, 'Coverage by outlet', 'Relevant articles on each homepage' + (A.length ? ', split by the angle their headline takes.' : '.') + ' Homepages differ in size, so compare outlets by the rate per 1,000 articles.');
+  if (A.length) { const k = el('div', { className: 'key' }, ...names.filter((_, i) => i < A.length || other).map((n, i) => { const b = el('i'); b.style.background = color(i); return el('span', { title: A[i]?.what || '' }, b, el('bdi', { textContent: n })) })); k.style.marginBottom = '10px'; s.append(k) }
+  {
+    const opts = [['per_1000', 'Per 1,000 articles', v => v.toFixed(1)], ['articles', 'Number of articles', num]], bar = el('div', { className: 'row' }), host = el('div'); s.append(bar, host);
+    const paint = ([k, , fmt]) => {
+      [...bar.children].forEach((b, i) => { b.classList.toggle('on', opts[i][0] === k); b.setAttribute('aria-pressed', opts[i][0] === k) }); host.replaceChildren();
+      const D = [...O].sort((a, b) => b[k] - a[k] || a.name.localeCompare(b.name)), { svg, w, hover } = chart(host), rh = 26, L = 140, x = d3.scaleLinear([0, d3.max(D, d => d[k]) || 1], [0, w - 56 - L]);
+      svg.attr('viewBox', [0, 0, w, D.length * rh]).attr('role', 'img').attr('aria-label', 'Relevant articles by outlet and angle');
+      const g = svg.selectAll('g').data(D).join('g').attr('transform', (d, i) => `translate(0,${i * rh})`);
+      g.append('text').attr('class', 'k').attr('x', L - 8).attr('y', rh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text(d => d.name);
+      g.each(function (d) { let at = L; const parts = A.length ? [...d.angles, d.other] : [d.n];
+        parts.forEach((n, i) => { if (!n) return; const wide = x(d[k] * n / d.n); d3.select(this).append('rect').attr('x', at).attr('y', 5).attr('height', rh - 10).attr('width', Math.max(1, wide - 2)).attr('rx', 2).attr('fill', A.length ? color(i) : 'var(--line)'); at += wide }) });
+      g.append('text').attr('class', 'k').attr('x', d => L + x(d[k]) + 6).attr('y', rh / 2).attr('dy', '.35em').text(d => fmt(d[k]));
+      g.append('rect').attr('width', w).attr('height', rh).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, d.name, [`${sampled ? 'About ' : ''}${num(d.articles)} of ${num(d.all)} articles`, `${num(d.top_articles)} reached the top sections`, ...(A.length ? [...d.angles, d.other].map((n, i) => n && `${iso(names[i])}: ${n}`).filter(Boolean) : [])])).on('pointerleave', ev => hover(ev));
+    };
+    opts.forEach(o => bar.append(el('button', { className: 'small', type: 'button', textContent: o[1], onclick: () => paint(o) }))); paint(opts[0]);
+  }
+
+  const R = O.filter(o => o.neg + o.neu + o.pos).map(o => { const n = o.neg + o.neu + o.pos, p = v => 100 * v / n; return { name: o.name, n, e: { neg: p(o.neg), neu: p(o.neu), pos: p(o.pos), net: p(o.pos - o.neg), n } } }).sort((a, b) => a.e.net - b.e.net);
+  if (S.target && R.length) {
+    s = sec(root, 'Stance by outlet', `Share of the relevant headlines that portray ${iso(S.target)} negatively (left) or positively (right). The rest are neutral. Outlets are ordered from most critical to most favorable.`);
+    const host = el('div'), note = el('p', { className: 'muted' }), key = legend(), paint = () => {
+      const least = min.get(R.map(o => o.n)), D = R.filter(o => o.n >= least); host.replaceChildren();
+      if (D.length) diverging(host, D.map(o => ({ ...o, name: count(o.name, o.n) })), 'Stance by outlet'); note.textContent = few('outlet', least, R.length - D.length);
+    }, min = minimum(10, paint);
+    key.style.marginTop = '10px'; note.style.marginTop = '8px'; s.append(min.box, key, host, note); paint();
+  }
+
+  const weekly = r.by_day.length > 120;
+  s = sec(root, 'When it was covered', `Relevant articles by the ${weekly ? 'week' : 'day'} they first appeared on a homepage.`);
+  {
+    const D = d3.rollups(r.by_day, v => d3.sum(v, d => d.n), d => +(weekly ? d3.utcMonday : d3.utcDay).floor(new Date(d.d))).map(([d, n]) => ({ d: new Date(d), n }));
+    const { svg, w, hover } = chart(s), H = 200, m = { t: 10, r: 14, b: 26, l: 44 }, step = weekly ? 7 : 1, x = d3.scaleUtc([D[0].d, d3.utcDay.offset(D.at(-1).d, step)], [m.l, w - m.r]), y = d3.scaleLinear([0, d3.max(D, d => d.n) || 1], [H - m.b, m.t]).nice(4), bw = x(d3.utcDay.offset(D[0].d, step)) - x(D[0].d);
+    svg.attr('viewBox', [0, 0, w, H]).attr('role', 'img').attr('aria-label', 'Relevant articles over time');
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)).tickFormat(v => Number.isInteger(v) ? v : ''));
+    const g = svg.selectAll('g.d').data(D).join('g').attr('class', 'd');
+    g.append('rect').attr('x', d => x(d.d) + 1).attr('width', Math.max(1, bw - 2)).attr('y', d => y(d.n)).attr('height', d => y(0) - y(d.n)).attr('rx', Math.min(3, bw / 4)).attr('fill', 'var(--line)');
+    svg.append('g').attr('class', 'ax').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(w < 600 ? 5 : 10).tickSizeOuter(0));
+    g.append('rect').attr('x', d => x(d.d)).attr('width', bw).attr('height', H - m.b).attr('fill', 'transparent').on('pointermove', (ev, d) => hover(ev, weekly ? 'Week of ' + day(d.d) : d3.utcFormat('%A, %-d %b')(d.d), [`${num(d.n)} ${d.n === 1 ? 'article' : 'articles'}`])).on('pointerleave', ev => hover(ev));
+  }
+
+  lists[r.id + '-0'] = r.articles;
+  articles(root, r.id, 0, T.relevant, { angles: A, stance: !!S.target, which: 'judged relevant to the question' });
+
+  s = sec(root, 'All figures by outlet', '');
+  const cols = ['Outlet', 'Relevant articles', 'Per 1,000 articles', 'Reached top sections', 'Hours in top sections', ...(S.target ? ['Negative', 'Neutral', 'Positive'] : []), ...(A.length ? [...A.map(a => a.name), 'Other'] : []), 'Days with data'];
+  s.append(el('div', { className: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...cols.map(c => el('th', { textContent: c, scope: 'col' })))),
+    el('tbody', {}, ...O.map(o => el('tr', {}, ...[o.name, num(o.articles), o.per_1000.toFixed(1), num(o.top_articles), num(o.top_hours), ...(S.target ? [o.neg, o.neu, o.pos] : []), ...(A.length ? [...o.angles, o.other] : []), o.days].map(c => el('td', { textContent: c }))))))));
+
+  s = sec(root, 'How this was made', '');
+  const miss = r.missing_days.length;
+  for (const t of [
+    `The question was turned into a keyword search: ${S.aliases.join(', ')}. ${num(T.matched)} articles matched. Only headlines are searched, not article text, so an article whose headline doesn't use one of these words is missed.`,
+    `A language model (${r.model}) read ${sampled ? `a random sample of ${num(T.read)} of them, and the article counts are scaled up from it` : 'all of them'}. It kept the ${num(T.relevant)} that fit this description: ${S.criteria}` + (r.background ? ' It read them twice. After the first round it summed up the events, and used that summary to recognize headlines that don\'t name them outright.' : ''),
+    ...(r.background ? [`The summary it used: ${r.background}`] : []),
+    `The model also marked the angle${S.target ? ' and the stance' : ''} of each headline. The figures were then counted by a program. The text of the answer was written by the model from those figures and ${T.written_from < T.relevant ? num(T.written_from) + ' of the' : 'the'} relevant headlines. It can make mistakes, so check the linked articles before relying on a claim.`,
+    miss ? `No data was captured on ${num(miss)} of the ${num(r.by_day.length)} days in this period.` : 'Data was captured on every day of this period.', `Model cost: $${r.cost.toFixed(2)}.`]) s.append(el('p', { className: 'muted', textContent: t, dir: 'auto' }));
+  h.scrollIntoView({ block: 'start' });
 }
 (async () => { if (!pw) return show('gate'); try { await enter(); route() } catch (x) { show('gate'); $('gateErr').textContent = x.message } })();
 </script>
